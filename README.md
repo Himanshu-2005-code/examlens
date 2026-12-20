@@ -18,16 +18,39 @@ Every student does this by hand before an exam: spread out five years of papers 
 
 | Feature | What you get |
 |---|---|
-| **PDF and text import** | Drop PDFs or paste text. Questions, sub-parts (`(a)`, `ii)`) and marks (`[5]`, `(6 marks)`, `(2x5)`) are read automatically. |
+| **PDF, scan, photo and text import** | Drop PDFs or phone photos, or paste text. Scanned papers are read with on-device OCR (Tesseract, self-hosted). Questions, sub-parts (`(a)`, `ii)`) and marks (`[5]`, `(6 marks)`, `(2x5)`) are read automatically. |
 | **Topic discovery** | Questions are grouped into topics with readable labels (e.g. "ACID Properties · Transaction"). No topic list is needed in advance. |
 | **Repeated questions** | Near-identical questions asked in different years, with every year and question number they appeared. |
 | **Prediction** | Each topic's chance of appearing in the next paper, its trend (rising / steady / fading / new) and the marks it is expected to carry. |
+| **Due topics** | Topics asked on a regular cycle (e.g. every other year) whose turn is next. |
+| **Accuracy check** | ExamLens hides your latest paper, predicts it from the older ones, and shows how many marks its top topics would have covered, against picking topics at random. Measured on *your* papers, not a marketing number. |
+| **Predicted mock paper** | A full paper in the same layout and marks as your latest one, filled with the likeliest topics in their usual wording. Print it and sit it timed. |
+| **Practice mode** | Flashcards of the likeliest questions. Rate each "don't know / shaky / know"; the revision plan gives weak topics more time. |
+| **What the paper asks for** | Mix of question types (theory, numerical, code, diagram) and Bloom's levels (remember → create), by marks. |
+| **Expected marks share** | Chapter weightage for the next paper. |
 | **Topic × year heat map** | Marks per topic per year at a glance, with the prediction as the last column. |
 | **Syllabus check** | Paste the syllabus to see which units are hot, which were asked before, and which were **never** examined. |
-| **Revision plan** | Pick the exam date and hours per day. Time is split by expected marks, top topics get a spaced second pass, and the last day is a timed mock paper made of the most-repeated questions. Tick sessions off; progress is saved. |
-| **Export** | Download the whole report and plan as Markdown, or print the plan. |
+| **Revision plan** | Pick the exam date and hours per day. Time is split by expected marks and your practice ratings, top topics get a spaced second pass, and the last day is a timed mock paper. Tick sessions off; progress is saved. |
+| **Export and share** | Add the plan to Google/Apple/Outlook calendar (.ics), download Markdown, print, or copy a share link for classmates. The papers travel inside the link's `#fragment`, which browsers never send to a server. |
+| **Works offline** | Installable app (PWA). After the first visit it works without internet. |
 
-![Revision plan](docs/plan.png)
+![Accuracy check: predicting 2024 and 2025 from earlier papers](docs/accuracy.png)
+
+## How it compares
+
+We looked at the live tools students use today: ANALYXX, PaperPredictor, AI Exam Analyzer, Prepzy PYQ, StudyFriend, and open-source projects such as PYQ Lens and PYQ Radar.
+
+| | Typical AI PYQ tools | ExamLens |
+|---|---|---|
+| Where your papers go | Uploaded to a server / LLM | Stay on your device (OCR included) |
+| Account, limits, price | Sign-up, daily caps or paid tiers | None |
+| Accuracy | A fixed claim ("94%", "98%") | Measured on your own papers, compared with random |
+| Why a topic is predicted | Hidden | Every year it appeared, its marks, trend and cycle |
+| Works for any university course | Often tuned to JEE/NEET/CBSE | Any course: topics are discovered, not looked up |
+| Offline | No | Yes |
+| Mock paper, practice, plan, calendar | Some, in separate places | All linked: practice ratings reshape the plan |
+
+![Predicted mock paper](docs/mock-paper.png)
 
 ## How it works
 
@@ -50,16 +73,20 @@ flowchart LR
 4. **Cluster** (`src/engine/cluster.ts`). Average-linkage agglomerative clustering on cosine similarity, stopping at a threshold (adjustable in the UI as Broad / Balanced / Narrow). Linkage sums are updated incrementally on each merge. A second, stricter pass inside each topic finds repeated questions.
 5. **Predict** (`src/engine/analyze.ts`). For each topic, `P(next) = (Σ wᵧ·appearedᵧ + 1) / (Σ wᵧ + 2)` with `wᵧ = 0.75^(age in papers)`: a Beta(1,1) prior with exponential recency decay, so a topic asked in the last three papers outranks one asked only in the first three. Expected marks = `P(next) × average marks when asked`. Trend compares the newer half of the papers with the older half.
 6. **Plan** (`src/engine/plan.ts`). First passes take 80% of the time, split by the square root of expected marks so small topics still get a slot. The top third of topics get a second revision pass near the end (spaced repetition), and the final day is a mock paper.
-7. **Syllabus** (`src/engine/syllabus.ts`). Each syllabus line is matched to topics by cosine similarity, ignoring words common to the whole paper (like "database" in a DBMS course). A broad unit can cover several topics. A unit only counts as asked if most of its own words appear in the matched topics.
+7. **Cycles** (`cycleOf` in `analyze.ts`). If a topic's appearances are a fixed gap of 2+ papers apart and the next paper is on that gap, it is marked due and its probability is raised to at least 0.6.
+8. **Accuracy check** (`src/engine/backtest.ts`). For each of the last two years: run the whole pipeline on earlier papers only, match the hidden paper's questions to the learned topics, and report the share of its marks in the top 30% of topics, the share that k random topics would get on average, and the share on never-seen topics.
+9. **Mock paper** (`src/engine/mockPaper.ts`). Copies the latest paper's slots and fills each with the likeliest unused topic whose usual marks fit.
+10. **Question classification** (`src/engine/classify.ts`). Transparent verb and pattern rules for question type and Bloom's level.
+11. **Syllabus** (`src/engine/syllabus.ts`). Each syllabus line is matched to topics by cosine similarity, ignoring words common to the whole paper (like "database" in a DBMS course). A broad unit can cover several topics. A unit only counts as asked if most of its own words appear in the matched topics.
 
-Analysis runs in a **Web Worker**, so the page stays responsive on large question banks. pdf.js is **lazy-loaded** only when a file is added.
+Analysis and the accuracy check run in a **Web Worker**, so the page stays responsive on large question banks. pdf.js and the OCR engine are **lazy-loaded** only when a file needs them; the OCR engine and English model are copied from npm into `public/ocr` at build time (`scripts/copy-ocr.mjs`), so no third-party CDN is involved.
 
 ## Run it locally
 
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # 33 unit tests (Vitest)
+npm test         # 55 unit tests (Vitest)
 npm run lint     # oxlint
 npm run build    # type-check + production build
 ```
@@ -76,28 +103,31 @@ src/
     analyze.ts     topics, repeats, predictions
     syllabus.ts    syllabus coverage
     plan.ts        revision planner
+    backtest.ts    accuracy check on held-out papers
+    mockPaper.ts   predicted paper
+    classify.ts    question type and Bloom's level
     __tests__/     unit tests
-  lib/             browser glue: pdf.js, Web Worker, export
+  lib/             browser glue: pdf.js, OCR, Web Worker, export, share links
   components/      React views
   data/samples.ts  five sample papers for the demo
 ```
 
 ## Tech
 
-React 19, TypeScript, Vite, pdf.js, Vitest, oxlint, GitHub Actions. No backend and no external AI service: the NLP is implemented from scratch in about 850 lines of TypeScript.
+React 19, TypeScript, Vite, pdf.js, Tesseract.js (self-hosted), Workbox PWA, lz-string, Vitest, oxlint, GitHub Actions. No backend and no external AI service: the NLP is implemented from scratch in TypeScript.
 
 ## Limitations
 
-- Scanned (image-only) PDFs have no text layer; paste their text instead. OCR in the browser is a planned next step.
+- OCR quality depends on the scan; blurry photos may need a quick fix in the paper list's text.
+- Share links hold the papers' text, so very large question banks make long links.
 - Predictions come from patterns in the papers you add, not from the examiner. They show priorities, not promises.
 - Topic labels are built from the most distinctive shared words, so they're sometimes terse.
 
 ## Next steps
 
-- In-browser OCR (Tesseract.js) for scanned papers.
-- Optional small sentence-embedding model for paraphrased questions.
-- Share a course's analysis with classmates through a link.
-- Spaced-repetition flashcards for repeated questions.
+- Optional small on-device sentence-embedding model for heavily paraphrased questions.
+- Spaced-repetition scheduling of practice cards across days.
+- Hindi and other languages for OCR and stopwords.
 
 ## Sample data
 

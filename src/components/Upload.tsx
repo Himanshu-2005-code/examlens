@@ -20,6 +20,7 @@ export function Upload({ papers, setPapers, onSample, onAnalyze, busy }: Props) 
   const [pasteYear, setPasteYear] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const [reading, setReading] = useState(0);
+  const [status, setStatus] = useState("");
 
   async function addFiles(files: FileList | File[]) {
     const list = Array.from(files);
@@ -30,9 +31,9 @@ export function Upload({ papers, setPapers, onSample, onAnalyze, busy }: Props) 
       try {
         // pdf.js is large, so it is loaded only when a file is added.
         const { fileToText } = await import("../lib/pdf");
-        const text = await fileToText(file);
+        const text = await fileToText(file, (m) => setStatus(`${file.name}: ${m}`));
         if (text.replace(/\s/g, "").length < 40) {
-          problems.push(`${file.name}: no readable text. It may be a scanned image; paste its text below instead.`);
+          problems.push(`${file.name}: no readable text found, even with OCR. Try a sharper scan, or paste its text below.`);
           continue;
         }
         const year = detectYear(file.name, text) ?? thisYear - (papers.length + added.length) - 1;
@@ -43,6 +44,7 @@ export function Upload({ papers, setPapers, onSample, onAnalyze, busy }: Props) 
         setReading((n) => n - 1);
       }
     }
+    setStatus("");
     setErrors(problems);
     if (added.length) setPapers([...papers, ...added]);
   }
@@ -85,7 +87,7 @@ export function Upload({ papers, setPapers, onSample, onAnalyze, busy }: Props) 
           <input
             ref={inputRef}
             type="file"
-            accept=".pdf,.txt,.md,text/plain,application/pdf"
+            accept=".pdf,.txt,.md,text/plain,application/pdf,image/*"
             multiple
             hidden
             onChange={(e) => e.target.files && void addFiles(e.target.files)}
@@ -94,7 +96,11 @@ export function Upload({ papers, setPapers, onSample, onAnalyze, busy }: Props) 
             ⤒
           </div>
           <p className="drop-title">Drop past papers here</p>
-          <p className="muted">PDF or text · one file per exam · {reading ? `reading ${reading}…` : "click to browse"}</p>
+          <p className="muted">
+            PDF, scan, photo or text · one file per exam ·{" "}
+            {reading ? status || `reading ${reading}…` : "click to browse"}
+          </p>
+          <p className="muted small">Scanned papers and phone photos are read with on-device OCR.</p>
         </div>
 
         <div className="paste">

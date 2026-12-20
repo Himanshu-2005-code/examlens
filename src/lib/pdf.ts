@@ -1,4 +1,5 @@
 import * as pdfjs from "pdfjs-dist";
+import type { Progress } from "./ocr";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -13,7 +14,7 @@ interface TextItemLike {
  * Extract text from a PDF in the browser, rebuilding line breaks from each
  * text item's vertical position so question numbering survives.
  */
-export async function pdfToText(data: ArrayBuffer): Promise<string> {
+export async function pdfToText(data: ArrayBuffer, onProgress?: Progress): Promise<string> {
   const doc = await pdfjs.getDocument({ data }).promise;
   const pages: string[] = [];
   for (let n = 1; n <= doc.numPages; n++) {
@@ -39,14 +40,35 @@ export async function pdfToText(data: ArrayBuffer): Promise<string> {
     if (line) lines.push(line);
     pages.push(lines.map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n"));
   }
+  let text = pages.join("\n");
+  // A scanned paper has no text layer: render each page and OCR it instead.
+  if (text.replace(/\s/g, "").length < 40 * doc.numPages) {
+    const { ocr } = await import("./ocr");
+    const scanned: string[] = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      const page = await doc.getPage(n);
+      const viewport = page.getViewport({ scale: 2 });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      await page.render({ canvas, viewport }).promise;
+      scanned.push(await ocr(canvas, (m) => onProgress?.(`page ${n}/${doc.numPages}: ${m}`)));
+    }
+    text = scanned.join("\n");
+  }
   await doc.cleanup?.();
-  return pages.join("\n");
+  return text;
 }
 
-/** Read a dropped file as text, whatever its type. */
-export async function fileToText(file: File): Promise<string> {
-  if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
-    return pdfToText(await file.arrayBuffer());
+/** Read a dropped file as text: text PDFs directly, scans and photos by OCR. */
+export async function fileToText(file: File, onProgress?: Progress): Promise<string> {
+  const name = file.name.toLowerCase();
+  if (file.type === "application/pdf" || name.endsWith(".pdf")) {
+    return pdfToText(await file.arrayBuffer(), onProgress);
+  }
+  if (file.type.startsWith("image/") || /\.(png|jpe?g|webp|bmp|gif)$/.test(name)) {
+    const { ocr } = await import("./ocr");
+    return ocr(file, onProgress);
   }
   return file.text();
 }

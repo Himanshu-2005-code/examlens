@@ -337,11 +337,12 @@ export default function App() {
 
 function HowItWorks() {
   const steps: Array<[string, string]> = [
-    ["Read", "PDFs are parsed in your browser. Each paper is split into questions and sub-parts, and marks like “[5]” are read off."],
+    ["Read", "PDFs are parsed in your browser, and scans or photos go through on-device OCR. Each paper is split into questions, and marks like “[5]” are read off."],
     ["Understand", "Each question becomes a TF-IDF vector of its topic words, with instruction words like “explain” and table names removed."],
     ["Group", "Average-linkage clustering on cosine similarity groups questions into topics and spots near-identical repeats across years."],
     ["Predict", "A recency-weighted Bayesian estimate gives each topic's chance of appearing next, times the marks it usually carries."],
-    ["Plan", "Your days and hours are split by expected marks, with spaced revision for top topics and a final mock paper."],
+    ["Plan", "Your days and hours are split by expected marks and your practice ratings, with spaced revision and a final mock paper."],
+    ["Check", "It hides your latest paper, predicts it from the older ones and shows what it got right — real accuracy, not a slogan."],
   ];
   return (
     <section className="how">
