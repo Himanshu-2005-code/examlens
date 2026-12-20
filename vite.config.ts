@@ -8,6 +8,8 @@ export default defineConfig({
     // Installable and usable offline: past papers are often read on flaky hostel Wi-Fi.
     VitePWA({
       registerType: "autoUpdate",
+      // Registered in main.tsx, so browsers that block service workers fail quietly.
+      injectRegister: false,
       manifest: {
         name: "ExamLens",
         short_name: "ExamLens",
