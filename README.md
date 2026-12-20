@@ -6,7 +6,7 @@ ExamLens reads a few years of a course's exam papers and tells you what the exam
 
 Everything runs in your browser. Papers are never uploaded, there is no account, and no API key is needed.
 
-**Live demo:** _LIVE_URL_ (click **Try with sample papers** for an instant demo)
+**Live demo:** https://examlens-kappa.vercel.app (click **Try with sample papers** for an instant demo)
 
 ![Overview: must-do topics and topic × year heat map](docs/overview.png)
 
