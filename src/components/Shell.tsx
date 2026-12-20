@@ -76,7 +76,10 @@ export function Shell({ page, children, minimal }: { page: string; children: Rea
     return () => clearTimeout(t);
   }, [toast]);
 
-  const daysLeft = course ? Math.round((new Date(`${course.examDate}T00:00:00`).getTime() - now) / 86400000) + 1 : 0;
+  // Count from today's midnight, the same way the dashboard and plan do.
+  const midnight = new Date(now);
+  midnight.setHours(0, 0, 0, 0);
+  const daysLeft = course ? Math.round((new Date(`${course.examDate}T00:00:00`).getTime() - midnight.getTime()) / 86400000) : 0;
 
   async function share() {
     if (!course) return;

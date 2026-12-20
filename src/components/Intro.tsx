@@ -5,23 +5,39 @@ import { useEffect, useState } from "react";
  * the lens sweeps across and highlights the repeated lines, then the app
  * appears. It never blocks clicks and is skipped when animations are reduced.
  */
+const INTRO_KEY = "examlens.introAt";
+const INTRO_GAP_MS = 30 * 60 * 1000;
+
+/** Make the opening animation play on the next page load (Settings → Replay). */
+export function replayIntro() {
+  try {
+    localStorage.removeItem(INTRO_KEY);
+  } catch {
+    /* ignore */
+  }
+  location.reload();
+}
+
 export function Intro() {
   const [show, setShow] = useState(() => {
-    try {
-      if (sessionStorage.getItem("examlens.intro")) return false;
-      sessionStorage.setItem("examlens.intro", "1");
-    } catch {
-      /* storage blocked: still fine to show once */
-    }
     let saved = "";
+    let last = 0;
     try {
       saved = JSON.parse(localStorage.getItem("examlens.v2") ?? "{}")?.settings?.motion ?? "";
+      last = Number(localStorage.getItem(INTRO_KEY) ?? 0);
+    } catch {
+      /* storage blocked: show it */
+    }
+    const reduced = saved === "reduced" || Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+    if (reduced || navigator.webdriver) return false;
+    // Once per visit: again after 30 minutes away, however the browser was reopened.
+    if (Date.now() - last < INTRO_GAP_MS) return false;
+    try {
+      localStorage.setItem(INTRO_KEY, String(Date.now()));
     } catch {
       /* ignore */
     }
-    const reduced =
-      saved === "reduced" || Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
-    return !reduced && !navigator.webdriver;
+    return true;
   });
   useEffect(() => {
     if (!show) return;

@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { PageHeader } from "../components/Shell";
 import { download } from "../lib/export";
 import { useAiStatus } from "../lib/ai";
+import { replayIntro } from "../components/Intro";
 import { parseBackup, useStore, type Strictness } from "../state/store";
 
 export function SettingsPage() {
@@ -110,6 +111,11 @@ export function SettingsPage() {
                 </button>
               ))}
             </div>
+            {s.motion === "full" && (
+              <button className="btn btn-ghost small replay-intro" onClick={replayIntro}>
+                ▶ Replay opening animation
+              </button>
+            )}
           </fieldset>
           <fieldset className="field">
             <legend className="label">Text size</legend>

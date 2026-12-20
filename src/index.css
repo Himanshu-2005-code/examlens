@@ -2748,3 +2748,4 @@ kbd {
 .welcome { overflow-x: clip; }
 .fc-4 { right: 0; }
 .match-topic { color: var(--ink-3); font-weight: 500; }
+.replay-intro { margin-top: 8px; display: inline-block; }

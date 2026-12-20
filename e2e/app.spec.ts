@@ -361,3 +361,33 @@ test("with Hugging Face unreachable the app says so and keeps working", async ({
   await page.goto("/#/topics");
   await expect(page.locator(".topic-list > li").first()).toBeVisible();
 });
+
+test("the top bar and the dashboard agree on the days left to the exam", async ({ page }) => {
+  await loadSample(page);
+  await page.goto("/#/dashboard");
+  const chip = await page.locator(".countdown").innerText();
+  const lede = await page.locator("main").innerText();
+  const n = chip.match(/(\d+) days? to exam/)?.[1];
+  expect(n).toBeTruthy();
+  expect(lede).toContain(`${n} day`);
+});
+
+test("the opening animation plays on a new visit, not on every reload, and can be replayed", async ({ page }) => {
+  // Behave like a normal browser (the intro is skipped for automated browsers).
+  await page.addInitScript(() => Object.defineProperty(navigator, "webdriver", { get: () => false }));
+  await page.goto("/");
+  await expect(page.locator(".intro")).toBeAttached();
+  await page.waitForTimeout(2300);
+  await expect(page.locator(".intro")).not.toBeAttached();
+  await page.reload();
+  await page.waitForTimeout(300);
+  await expect(page.locator(".intro")).not.toBeAttached();
+  // Coming back more than 30 minutes later shows it again.
+  await page.evaluate(() => localStorage.setItem("examlens.introAt", String(Date.now() - 31 * 60 * 1000)));
+  await page.reload();
+  await expect(page.locator(".intro")).toBeAttached();
+  await page.waitForTimeout(2300);
+  await page.goto("/#/settings");
+  await page.getByRole("button", { name: /Replay opening animation/ }).click();
+  await expect(page.locator(".intro")).toBeAttached();
+});
