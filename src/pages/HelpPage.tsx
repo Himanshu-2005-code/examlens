@@ -10,6 +10,21 @@ const STEPS: Array<[string, string]> = [
   ["Plan", "Your days are split by expected marks and your practice ratings, with spaced revision and a mock day."],
 ];
 
+const PAGE_GUIDE: Array<[string, string, string]> = [
+  ["/dashboard", "Dashboard", "Your home page. It shows today's study sessions, your progress (sessions done, topics practised, last mock score, study time), the must-do topics and the heat map — what to do right now, on one screen."],
+  ["/plan", "Revision plan", "A day-by-day plan to your exam date. Tick sessions off; add the plan to your calendar."],
+  ["/practice", "Practice", "Flashcards of the likeliest questions. Rate each one; weak topics get more time in your plan."],
+  ["/exam", "Mock exam", "A predicted paper in your exam's layout. Sit it with a timer, write answers, mark yourself, and track your scores."],
+  ["/focus", "Focus timer", "25-minute focus sessions with breaks, linked to today's plan. It counts your study time."],
+  ["/topics", "Topics", "Every topic found in your papers. Each topic has its own page with past questions, your notes and an answer box."],
+  ["/repeats", "Repeated questions", "Questions asked again in later years. Learn these first."],
+  ["/syllabus", "Syllabus check", "Paste your syllabus to see which units are asked a lot and which were never asked."],
+  ["/accuracy", "Accuracy check", "Proof of how well ExamLens would have predicted your own past papers."],
+  ["/papers", "Past papers", "Add papers, fix a year, or correct a paper's text after a blurry scan."],
+  ["/courses", "My courses", "One course per subject, each with its own papers, plan and progress."],
+  ["/settings", "Settings", "Your name, exam date, study hours, dark mode, text size, timer lengths, and backup."],
+];
+
 const FAQ: Array<[string, React.ReactNode]> = [
   [
     "Are my papers uploaded anywhere?",
@@ -75,6 +90,42 @@ export function HelpPage() {
             <Link to="/focus">focus timer</Link>.
           </li>
         </ol>
+      </section>
+
+      <h2 className="section-title">What each page is for</h2>
+      <ul className="page-guide">
+        {PAGE_GUIDE.map(([to, name, text]) => (
+          <li key={to}>
+            <Link to={to}>{name}</Link>
+            <p className="muted small">{text}</p>
+          </li>
+        ))}
+      </ul>
+
+      <h2 className="section-title">How your work is saved</h2>
+      <section className="panel-card">
+        <ul className="save-list">
+          <li>
+            <strong>Automatically.</strong> Every change — a note, a rating, a ticked session, a mock score — is saved the moment
+            you make it. You'll see “✓ Saved” at the top.
+          </li>
+          <li>
+            <strong>On this device, in this browser.</strong> ExamLens has no server and no database, so your papers never leave
+            your computer or phone. Close the tab and come back later: everything is still there.
+          </li>
+          <li>
+            <strong>No accounts, no sign-in.</strong> Instead of profiles, you have courses (one per subject) and an optional
+            name in Settings. Nobody else can see your data.
+          </li>
+          <li>
+            <strong>Moving to another device:</strong> Settings → “Download backup”, then “Restore from backup” on the other
+            device. To show a classmate your analysis, use “Share” — the papers travel inside the link.
+          </li>
+          <li>
+            <strong>Be careful:</strong> clearing your browser's site data, or using a private window, removes it. Download a
+            backup before an exam season.
+          </li>
+        </ul>
       </section>
 
       <h2 className="section-title">How it works</h2>

@@ -46,6 +46,13 @@ Every student does this by hand before an exam: spread out five years of papers 
 
 ![Accuracy check: predicting 2024 and 2025 from earlier papers](docs/accuracy.png)
 
+## Your data, profiles and saving
+
+- **Saved automatically, on your device.** Every change is written to the browser's local storage the moment you make it, and a "✓ Saved" sign confirms it. There is no server and no database, so papers, notes and progress never leave the device.
+- **No accounts.** There's nothing to sign up for. Each subject is a **course** with its own papers, plan, notes and scores; an optional name in Settings personalises the dashboard.
+- **Moving and sharing.** Settings → Download backup / Restore from backup moves everything to another device. "Share" makes a link that carries the papers in its `#fragment`.
+- **What the dashboard is for:** it's the home screen that answers "what should I do now?" — today's sessions to tick off, progress (plan, practice, last mock score, focus time), the must-do topics and the topic × year heat map, plus a getting-started checklist for new users.
+
 ## How it compares
 
 We looked at the live tools students use today: ANALYXX, PaperPredictor, AI Exam Analyzer, Prepzy PYQ, StudyFriend, and open-source projects such as PYQ Lens and PYQ Radar.
@@ -97,7 +104,7 @@ Analysis and the accuracy check run in a **Web Worker**, so the page stays respo
 npm install
 npm run dev      # http://localhost:5173
 npm test         # 64 unit tests (Vitest)
-npm run e2e      # 18 browser tests (Playwright): every page, saving, uploads + OCR, exam, timer, sharing, backup, phone, accessibility
+npm run e2e      # 19 browser tests (Playwright): every page, saving, uploads + OCR, exam, timer, sharing, backup, phone, accessibility
 npm run lint     # oxlint
 npm run build    # type-check + production build
 ```
@@ -105,7 +112,7 @@ npm run build    # type-check + production build
 ## Testing and quality
 
 - **64 unit tests** cover parsing, stemming, TF-IDF, clustering, prediction, cycles, the accuracy check, the mock paper, marking, the planner, calendar export, share links, saving and restoring data, and the focus timer.
-- **18 browser tests** run the real production build in Chrome: every page opens without errors; ratings, notes, plan ticks and settings survive a reload; a course is made from pasted papers; a PDF and a photo are read (the photo by OCR); a paper is corrected and the analysis updates; a mock exam is sat, marked and kept, and an unfinished one survives leaving the page; the focus timer keeps running across pages and logs its minutes; courses are added, renamed, switched and deleted; a share link opens in another browser; a backup is downloaded and restored; back/forward work; and on a phone the menus reach every page with nothing wider than the screen.
+- **19 browser tests** run the real production build in Chrome: every page opens without errors; ratings, notes, plan ticks and settings survive a reload; a course is made from pasted papers; a PDF and a photo are read (the photo by OCR); a paper is corrected and the analysis updates; a mock exam is sat, marked and kept, and an unfinished one survives leaving the page; the focus timer keeps running across pages and logs its minutes; courses are added, renamed, switched and deleted; a share link opens in another browser; a backup is downloaded and restored; back/forward work; and on a phone the menus reach every page with nothing wider than the screen.
 - **Accessibility:** an automated axe-core scan (WCAG 2.1 A/AA) of every page, in light and dark mode, must find no serious problems. Keyboard focus is always visible and motion stops for users who ask for reduced motion.
 - **Resilience:** if a browser blocks the analysis worker, the analysis runs on the main thread; if a page crashes, it shows a recovery message instead of a blank screen; corrupt saved data is ignored rather than breaking the app.
 - **CI** runs lint, unit tests, the build and the browser tests on every push.

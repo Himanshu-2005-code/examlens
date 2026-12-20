@@ -13,6 +13,21 @@ export function SettingsPage() {
     <div className="settings">
       <PageHeader title="Settings" lede="Everything here is saved on this device only." />
 
+      <section className="panel-card">
+        <h2 className="card-title">Your profile</h2>
+        <p className="muted small">
+          ExamLens has no accounts and no sign-in. Your profile is just a name to greet you, and it stays on this device.
+        </p>
+        <label className="field profile-name">
+          <span className="label">Your name (optional)</span>
+          <input value={s.name} maxLength={40} placeholder="e.g. Asha" onChange={(e) => updateSettings({ name: e.target.value })} />
+        </label>
+        <p className="muted small">
+          {state.courses.length} course{state.courses.length === 1 ? "" : "s"} saved on this device ·{" "}
+          {state.courses.reduce((n, c) => n + c.papers.length, 0)} papers
+        </p>
+      </section>
+
       {course && (
         <section className="panel-card">
           <h2 className="card-title">This course: {course.name}</h2>

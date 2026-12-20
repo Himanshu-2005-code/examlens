@@ -8,7 +8,7 @@ import { isoDate, sessionKey, useStore } from "../state/store";
 import { Link, navigate } from "../state/router";
 
 export function DashboardPage({ course, result, plan, daysLeft }: PageProps) {
-  const { updateCourse } = useStore();
+  const { state, updateCourse } = useStore();
   const [now] = useState(() => new Date());
   const today = plan[0];
   const doneSet = new Set(course.done);
@@ -33,7 +33,7 @@ export function DashboardPage({ course, result, plan, daysLeft }: PageProps) {
       {(analysis) => (
         <div>
           <PageHeader
-            title={greeting}
+            title={state.settings.name.trim() ? `${greeting}, ${state.settings.name.trim()}` : greeting}
             lede={
               daysLeft > 0
                 ? `${daysLeft} day${daysLeft === 1 ? "" : "s"} until your ${course.name} exam. Here's what matters most.`

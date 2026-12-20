@@ -39,6 +39,8 @@ export interface Settings {
   breakMinutes: number;
   /** The dashboard's getting-started checklist was dismissed. */
   guideHidden: boolean;
+  /** Optional name used to greet the student. Stays on this device. */
+  name: string;
 }
 
 export interface State {
@@ -55,6 +57,7 @@ export const DEFAULT_SETTINGS: Settings = {
   focusMinutes: 25,
   breakMinutes: 5,
   guideHidden: false,
+  name: "",
 };
 
 /** Stable id for a plan session, so ticks survive re-planning on later days. */
@@ -125,6 +128,8 @@ interface StoreValue {
   state: State;
   course: Course | null;
   saveError: string;
+  /** When the data was last written to this device. */
+  savedAt: number;
   addCourse: (course: Course) => void;
   updateCourse: (id: string, change: Partial<Course> | ((c: Course) => Partial<Course>)) => void;
   deleteCourse: (id: string) => void;
@@ -138,11 +143,15 @@ const StoreContext = createContext<StoreValue | null>(null);
 export function StoreProvider({ children, initial }: { children: ReactNode; initial?: State }) {
   const [state, setState] = useState<State>(() => initial ?? loadState());
   const [saveError, setSaveError] = useState("");
+  const [savedAt, setSavedAt] = useState(0);
 
   useEffect(() => {
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
-      queueMicrotask(() => setSaveError(""));
+      queueMicrotask(() => {
+        setSaveError("");
+        setSavedAt(Date.now());
+      });
     } catch {
       queueMicrotask(() =>
         setSaveError("This browser's storage is full, so recent changes may not be saved. Export a backup in Settings."),
@@ -174,8 +183,8 @@ export function StoreProvider({ children, initial }: { children: ReactNode; init
 
   const course = state.courses.find((c) => c.id === state.activeId) ?? state.courses[0] ?? null;
   const value = useMemo(
-    () => ({ state, course, saveError, addCourse, updateCourse, deleteCourse, setActive, updateSettings, replaceAll }),
-    [state, course, saveError, addCourse, updateCourse, deleteCourse, setActive, updateSettings, replaceAll],
+    () => ({ state, course, saveError, savedAt, addCourse, updateCourse, deleteCourse, setActive, updateSettings, replaceAll }),
+    [state, course, saveError, savedAt, addCourse, updateCourse, deleteCourse, setActive, updateSettings, replaceAll],
   );
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

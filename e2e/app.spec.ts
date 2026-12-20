@@ -273,3 +273,16 @@ test("the getting-started checklist tracks progress and can be hidden", async ({
   await page.reload();
   await expect(page.getByRole("region", { name: "Getting started" })).toHaveCount(0);
 });
+
+test("a name in Settings personalises the greeting and the Saved sign appears", async ({ page }) => {
+  await loadSample(page);
+  await page.goto("/#/settings");
+  await page.getByLabel("Your name (optional)").fill("Asha");
+  await expect(page.getByText("✓ Saved")).toBeVisible();
+  await page.reload();
+  await page.goto("/#/dashboard");
+  await expect(page.locator("h1")).toContainText("Asha");
+  await page.goto("/#/help");
+  await expect(page.getByRole("heading", { name: "How your work is saved" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What each page is for" })).toBeVisible();
+});

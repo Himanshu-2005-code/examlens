@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { shareUrl } from "../lib/share";
 import { Link, navigate } from "../state/router";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { SavedChip } from "./SavedChip";
 import { TimerChip } from "./TimerChip";
 import { useStore } from "../state/store";
 
@@ -185,6 +186,7 @@ export function Shell({ page, children, minimal }: { page: string; children: Rea
             {current && <span className="crumb-page"> / {current.label}</span>}
           </div>
           <div className="topbar-actions">
+            <SavedChip />
             {page !== "focus" && <TimerChip />}
             {course && hasPapers && (
               <Link to="/settings" className={`countdown ${daysLeft <= 3 ? "urgent" : ""}`} title="Change the exam date">
