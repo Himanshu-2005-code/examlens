@@ -16,6 +16,7 @@ import { SyllabusPage } from "./pages/SyllabusPage";
 import { TopicPage } from "./pages/TopicPage";
 import { TopicsPage } from "./pages/TopicsPage";
 import { WelcomePage } from "./pages/WelcomePage";
+import { FocusTicker } from "./components/FocusTicker";
 import { Shell } from "./components/Shell";
 import { blankCourse, StoreProvider, useStore, type Course } from "./state/store";
 import { navigate, useRoute } from "./state/router";
@@ -34,6 +35,7 @@ const SHARED = typeof location !== "undefined" ? readShared(location.hash) : nul
 export default function App() {
   return (
     <StoreProvider>
+      <FocusTicker />
       <Routes />
     </StoreProvider>
   );

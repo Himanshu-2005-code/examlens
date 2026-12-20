@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { shareUrl } from "../lib/share";
 import { Link, navigate } from "../state/router";
+import { ErrorBoundary } from "./ErrorBoundary";
+import { TimerChip } from "./TimerChip";
 import { useStore } from "../state/store";
 
 interface NavItem {
@@ -85,7 +87,9 @@ export function Shell({ page, children, minimal }: { page: string; children: Rea
             <Link to="/settings">Settings</Link>
           </nav>
         </header>
-        <main className="content">{children}</main>
+        <main className="content">
+          <ErrorBoundary key={page}>{children}</ErrorBoundary>
+        </main>
         <Footer />
       </div>
     );
@@ -181,6 +185,7 @@ export function Shell({ page, children, minimal }: { page: string; children: Rea
             {current && <span className="crumb-page"> / {current.label}</span>}
           </div>
           <div className="topbar-actions">
+            {page !== "focus" && <TimerChip />}
             {course && hasPapers && (
               <Link to="/settings" className={`countdown ${daysLeft <= 3 ? "urgent" : ""}`} title="Change the exam date">
                 {daysLeft > 0 ? `${daysLeft} day${daysLeft === 1 ? "" : "s"} to exam` : daysLeft === 0 ? "Exam today" : "Set exam date"}
@@ -198,7 +203,9 @@ export function Shell({ page, children, minimal }: { page: string; children: Rea
             {saveError}
           </p>
         )}
-        <main className="content">{children}</main>
+        <main className="content">
+          <ErrorBoundary key={page}>{children}</ErrorBoundary>
+        </main>
         <Footer />
       </div>
 

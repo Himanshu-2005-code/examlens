@@ -43,17 +43,52 @@ export function ExamPage({ course, result }: PageProps) {
   );
 }
 
+interface Draft {
+  phase: "ready" | "running" | "marking";
+  answers: string[];
+  given: Record<number, number>;
+  endsAt: number;
+  startedAt: number;
+  /** The paper the answers belong to, so a changed paper starts fresh. */
+  paper: string;
+}
+
+const draftKey = (courseId: string) => `examlens.exam.${courseId}`;
+
+function loadDraft(courseId: string, paper: string): Draft | null {
+  try {
+    const d = JSON.parse(localStorage.getItem(draftKey(courseId)) ?? "null") as Draft | null;
+    return d && d.paper === paper ? d : null;
+  } catch {
+    return null;
+  }
+}
+
 function ExamMode({ analysis, course, onDone }: { analysis: Analysis; course: Course; onDone: () => void }) {
   const { updateCourse } = useStore();
   const mock = useMemo(() => buildMockPaper(analysis), [analysis]);
   const total = mock?.totalMarks ?? 0;
+  const paperId = mock ? mock.questions.map((q) => q.text).join("|").slice(0, 400) : "";
+  // An exam in progress is kept if you leave the page or reload.
+  const [draft] = useState(() => loadDraft(course.id, paperId));
   const [minutes, setMinutes] = useState(() => Math.min(180, Math.max(15, Math.round(total * 2.5))));
-  const [phase, setPhase] = useState<"ready" | "running" | "marking">("ready");
-  const [answers, setAnswers] = useState<string[]>([]);
-  const [given, setGiven] = useState<Record<number, number>>({});
-  const [endsAt, setEndsAt] = useState(0);
+  const [phase, setPhase] = useState<Draft["phase"]>(() =>
+    draft ? (draft.phase === "running" && Date.now() >= draft.endsAt ? "marking" : draft.phase) : "ready",
+  );
+  const [answers, setAnswers] = useState<string[]>(() => draft?.answers ?? []);
+  const [given, setGiven] = useState<Record<number, number>>(() => draft?.given ?? {});
+  const [endsAt, setEndsAt] = useState(() => draft?.endsAt ?? 0);
   const [now, setNow] = useState(() => Date.now());
-  const [startedAt, setStartedAt] = useState(0);
+  const [startedAt, setStartedAt] = useState(() => draft?.startedAt ?? 0);
+
+  useEffect(() => {
+    try {
+      if (phase === "ready") localStorage.removeItem(draftKey(course.id));
+      else localStorage.setItem(draftKey(course.id), JSON.stringify({ phase, answers, given, endsAt, startedAt, paper: paperId }));
+    } catch {
+      /* storage full: the exam still works, it just isn't kept */
+    }
+  }, [phase, answers, given, endsAt, startedAt, paperId, course.id]);
 
   useEffect(() => {
     if (phase !== "running") return;

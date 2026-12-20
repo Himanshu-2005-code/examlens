@@ -40,7 +40,7 @@ export function WelcomePage() {
   return (
     <div className="welcome">
       <section className="hero">
-        <p className="eyebrow">Free · private · works offline</p>
+        <p className="eyebrow">For students preparing for university exams · free · private · works offline</p>
         <h1>
           Your past papers already know <mark>what's coming</mark>.
         </h1>

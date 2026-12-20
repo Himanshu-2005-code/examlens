@@ -1,8 +1,11 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
+  // Unit tests live next to the code; browser tests in e2e/ run with Playwright.
+  test: { include: ["src/**/*.test.ts"] },
   plugins: [
     react(),
     // Installable and usable offline: past papers are often read on flaky hostel Wi-Fi.

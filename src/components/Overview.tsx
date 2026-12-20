@@ -17,6 +17,14 @@ export function TrendBadge({ topic }: { topic: Topic }) {
   return <span className={`badge badge-${topic.trend}`}>{text}</span>;
 }
 
+/** Tinted cell whose text stays readable: dark text on light tints, white on strong ones. */
+function cellStyle(rgbVar: string, alpha: number, whiteFrom = 0.6) {
+  return {
+    background: `rgba(var(${rgbVar}), ${alpha.toFixed(2)})`,
+    color: alpha >= whiteFrom ? "#fff" : "var(--ink)",
+  };
+}
+
 const TYPE_LABEL = { theory: "Theory", numerical: "Numerical", code: "Code / query", diagram: "Diagram" };
 const BLOOM_LABEL = {
   remember: "Remember",
@@ -186,7 +194,7 @@ export function Overview({ analysis, onOpenTopic }: { analysis: Analysis; onOpen
                     <td key={y} title={m ? `${m.toFixed(0)} marks in ${y}` : `Not asked in ${y}`}>
                       <span
                         className="cell"
-                        style={{ opacity: m ? 0.18 + 0.82 * (m / maxMarks) : 1 }}
+                        style={m ? cellStyle("--heat", 0.18 + 0.82 * (m / maxMarks)) : undefined}
                         data-empty={m ? undefined : true}
                       >
                         {m ? Math.round(m) : ""}
@@ -195,7 +203,7 @@ export function Overview({ analysis, onOpenTopic }: { analysis: Analysis; onOpen
                   );
                 })}
                 <td className="next-col">
-                  <span className="cell cell-next" style={{ opacity: 0.2 + 0.8 * t.probability }}>
+                  <span className="cell cell-next" style={cellStyle("--pen-rgb", 0.15 + 0.6 * t.probability, 2)}>
                     {pct(t.probability)}
                   </span>
                 </td>

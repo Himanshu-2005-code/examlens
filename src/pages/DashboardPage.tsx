@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { PageProps } from "../App";
 import { Gate } from "../components/Gate";
+import { Guide } from "../components/Guide";
 import { Overview } from "../components/Overview";
 import { PageHeader } from "../components/Shell";
 import { isoDate, sessionKey, useStore } from "../state/store";
@@ -39,6 +40,8 @@ export function DashboardPage({ course, result, plan, daysLeft }: PageProps) {
                 : "Set your exam date in Settings to get a day-by-day plan."
             }
           />
+
+          <Guide course={course} />
 
           <div className="dash-grid">
             <section className="panel-card today-card">

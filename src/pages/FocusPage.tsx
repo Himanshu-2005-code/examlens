@@ -1,130 +1,103 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { PageProps } from "../App";
 import { PageHeader } from "../components/Shell";
+import { secondsLeft, timer, useTimer } from "../state/focusTimer";
 import { useRoute } from "../state/router";
 import { isoDate, useStore } from "../state/store";
 
-function beep() {
-  try {
-    const ctx = new AudioContext();
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.frequency.value = 660;
-    g.gain.setValueAtTime(0.2, ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.8);
-    o.connect(g).connect(ctx.destination);
-    o.start();
-    o.stop(ctx.currentTime + 0.8);
-  } catch {
-    /* sound is optional */
-  }
-}
-
 export function FocusPage({ course, plan }: PageProps) {
-  const { state, updateCourse } = useStore();
+  const { state } = useStore();
   const { query } = useRoute();
+  const t = useTimer();
+  const lengths = { focus: state.settings.focusMinutes, break: state.settings.breakMinutes };
   const todayItems = plan[0]?.items ?? [];
-  const [topic, setTopic] = useState(() => query.get("topic") ?? todayItems[0]?.label ?? "");
-  const [mode, setMode] = useState<"focus" | "break">("focus");
-  const length = (mode === "focus" ? state.settings.focusMinutes : state.settings.breakMinutes) * 60;
-  const [left, setLeft] = useState(length);
-  const [running, setRunning] = useState(false);
-  const endRef = useRef(0);
+  const [now, setNow] = useState(() => Date.now());
+
+  // Arriving from "Focus" on a session picks that topic.
+  useEffect(() => {
+    const q = query.get("topic");
+    if (q && !t.running) timer.setTopic(q, course.id);
+    else if (!t.topic && todayItems[0]) timer.setTopic(todayItems[0].label, course.id);
+    // Only on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
-    if (!running) return;
-    const t = setInterval(() => {
-      const remaining = Math.max(0, Math.round((endRef.current - Date.now()) / 1000));
-      setLeft(remaining);
-      if (remaining === 0) {
-        setRunning(false);
-        beep();
-        if (mode === "focus") {
-          const day = isoDate(new Date());
-          const mins = state.settings.focusMinutes;
-          updateCourse(course.id, (c) => ({ focus: { ...c.focus, [day]: (c.focus[day] ?? 0) + mins } }));
-          setMode("break");
-          setLeft(state.settings.breakMinutes * 60);
-        } else {
-          setMode("focus");
-          setLeft(state.settings.focusMinutes * 60);
-        }
-      }
-    }, 500);
-    return () => clearInterval(t);
-  }, [running, mode, course.id, state.settings.focusMinutes, state.settings.breakMinutes, updateCourse]);
+    if (!t.running) return;
+    const id = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(id);
+  }, [t.running]);
+
+  const left = secondsLeft(t, now);
+  const length = (t.mode === "focus" ? lengths.focus : lengths.break) * 60;
+  const pct = Math.min(1, Math.max(0, 1 - left / length));
 
   useEffect(() => {
-    const base = "ExamLens";
-    document.title = running ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} · ${mode === "focus" ? "Focus" : "Break"}` : base;
-    return () => {
-      document.title = "ExamLens — find what your exams keep asking";
-    };
-  }, [left, running, mode]);
+    document.title = t.running
+      ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} · ${t.mode === "focus" ? "Focus" : "Break"}`
+      : "ExamLens — find what your exams keep asking";
+  }, [left, t.running, t.mode]);
 
-  const start = () => {
-    endRef.current = Date.now() + left * 1000;
-    setRunning(true);
-  };
-  const reset = (m = mode) => {
-    setRunning(false);
-    setMode(m);
-    setLeft((m === "focus" ? state.settings.focusMinutes : state.settings.breakMinutes) * 60);
-  };
-
-  const pct = 1 - left / length;
   const days = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
+    const d = new Date(now);
     d.setDate(d.getDate() - (6 - i));
     const key = isoDate(d);
     return { key, label: d.toLocaleDateString(undefined, { weekday: "short" }), mins: course.focus[key] ?? 0 };
   });
   const maxMins = Math.max(30, ...days.map((d) => d.mins));
+  const options = [...new Set(todayItems.map((i) => i.label))];
 
   return (
     <div>
       <PageHeader
         title="Focus timer"
-        lede={`${state.settings.focusMinutes} minutes of focus, then a ${state.settings.breakMinutes}-minute break. Completed focus sessions count towards your study time.`}
+        lede={`${lengths.focus} minutes of focus, then a ${lengths.break}-minute break. It keeps running while you use other pages.`}
       />
       <div className="focus-wrap">
         <div className="focus-card">
           <div className="seg-tabs">
-            <button className={`segbtn ${mode === "focus" ? "active" : ""}`} onClick={() => reset("focus")}>
+            <button className={`segbtn ${t.mode === "focus" ? "active" : ""}`} onClick={() => timer.reset("focus", lengths)}>
               Focus
             </button>
-            <button className={`segbtn ${mode === "break" ? "active" : ""}`} onClick={() => reset("break")}>
+            <button className={`segbtn ${t.mode === "break" ? "active" : ""}`} onClick={() => timer.reset("break", lengths)}>
               Break
             </button>
           </div>
-          <div className="ring" style={{ ["--p" as string]: pct }}>
+          <div className="ring" style={{ ["--p" as string]: pct }} role="timer" aria-label={`${Math.floor(left / 60)} minutes ${left % 60} seconds left`}>
             <span className="ring-time">
               {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
             </span>
           </div>
           <label className="small focus-topic">
             Working on{" "}
-            <select value={topic} onChange={(e) => setTopic(e.target.value)}>
+            <select value={t.topic} onChange={(e) => timer.setTopic(e.target.value, course.id)}>
               <option value="">Anything</option>
-              {[...new Set(todayItems.map((i) => i.label))].map((l) => (
+              {options.map((l) => (
                 <option key={l} value={l}>
                   {l}
                 </option>
               ))}
-              {topic && !todayItems.some((i) => i.label === topic) && <option value={topic}>{topic}</option>}
+              {t.topic && !options.includes(t.topic) && <option value={t.topic}>{t.topic}</option>}
             </select>
           </label>
           <div className="row-center">
-            {running ? (
-              <button className="btn" onClick={() => setRunning(false)}>
+            {t.running ? (
+              <button className="btn" onClick={() => timer.pause()}>
                 Pause
               </button>
             ) : (
-              <button className="btn btn-primary" onClick={start}>
-                {left === length ? "Start" : "Resume"}
+              <button
+                className="btn btn-primary"
+                onClick={() => {
+                  timer.setTopic(t.topic, course.id);
+                  timer.start();
+                  setNow(Date.now());
+                }}
+              >
+                {left >= length ? "Start" : "Resume"}
               </button>
             )}
-            <button className="btn" onClick={() => reset()}>
+            <button className="btn" onClick={() => timer.reset(t.mode, lengths)}>
               Reset
             </button>
           </div>

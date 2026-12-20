@@ -96,10 +96,23 @@ Analysis and the accuracy check run in a **Web Worker**, so the page stays respo
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # 57 unit tests (Vitest)
+npm test         # 64 unit tests (Vitest)
+npm run e2e      # 18 browser tests (Playwright): every page, saving, uploads + OCR, exam, timer, sharing, backup, phone, accessibility
 npm run lint     # oxlint
 npm run build    # type-check + production build
 ```
+
+## Testing and quality
+
+- **64 unit tests** cover parsing, stemming, TF-IDF, clustering, prediction, cycles, the accuracy check, the mock paper, marking, the planner, calendar export, share links, saving and restoring data, and the focus timer.
+- **18 browser tests** run the real production build in Chrome: every page opens without errors; ratings, notes, plan ticks and settings survive a reload; a course is made from pasted papers; a PDF and a photo are read (the photo by OCR); a paper is corrected and the analysis updates; a mock exam is sat, marked and kept, and an unfinished one survives leaving the page; the focus timer keeps running across pages and logs its minutes; courses are added, renamed, switched and deleted; a share link opens in another browser; a backup is downloaded and restored; back/forward work; and on a phone the menus reach every page with nothing wider than the screen.
+- **Accessibility:** an automated axe-core scan (WCAG 2.1 A/AA) of every page, in light and dark mode, must find no serious problems. Keyboard focus is always visible and motion stops for users who ask for reduced motion.
+- **Resilience:** if a browser blocks the analysis worker, the analysis runs on the main thread; if a page crashes, it shows a recovery message instead of a blank screen; corrupt saved data is ignored rather than breaking the app.
+- **CI** runs lint, unit tests, the build and the browser tests on every push.
+
+## Scale
+
+Clustering is average-linkage, so time grows quickly with the number of questions. Measured on a laptop: 100 questions in ~60 ms, 300 in ~150 ms, 600 in ~0.6 s, 1,000 in ~3.7 s — all in a background worker. A typical course (5–10 papers, 100–200 questions) is analysed instantly. Beyond a few thousand questions the first thing to break is clustering time; the fix would be to pre-group questions by shared rare terms before clustering.
 
 ## Project layout
 

@@ -3,14 +3,15 @@
   --paper-2: #efeadd;
   --card: #fffdf8;
   --ink: #1d1b16;
-  --ink-2: #57524a;
-  --ink-3: #8b857a;
+  --ink-2: #4f4a42;
+  --ink-3: #6a6458;
   --rule: #dcd5c4;
   --marker: #ffd84d;
   --pen: #c2410c;
   --blue: #1e4fd8;
   --green: #2f7d4f;
   --heat: 30, 64, 175;
+  --pen-rgb: 194, 65, 12;
   --radius: 10px;
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
   --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -634,6 +635,9 @@ p.errors {
 .cell-next {
   background: var(--pen);
 }
+.heatmap .cell:not([data-empty]) {
+  font-weight: 700;
+}
 
 .toolbar {
   display: flex;
@@ -1215,7 +1219,8 @@ p.errors {
   --pen: #f07a45;
   --blue: #7aa2ff;
   --green: #5cc58a;
-  --heat: 96, 134, 255;
+  --heat: 59, 91, 219;
+  --pen-rgb: 214, 84, 30;
   color-scheme: dark;
 }
 [data-theme="dark"] body {
@@ -2195,4 +2200,35 @@ kbd {
     animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+.guide .progress-bar {
+  margin: 4px 0;
+}
+.guide-list {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+  display: grid;
+  gap: 6px;
+}
+.guide-list li {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--paper);
+}
+.guide-mark {
+  font-weight: 800;
+  color: var(--ink-3);
+}
+.guide-list .is-done .guide-mark {
+  color: var(--green);
+}
+.guide-list .is-done .guide-text {
+  text-decoration: line-through;
+  color: var(--ink-3);
 }

@@ -37,6 +37,8 @@ export interface Settings {
   textSize: "normal" | "large";
   focusMinutes: number;
   breakMinutes: number;
+  /** The dashboard's getting-started checklist was dismissed. */
+  guideHidden: boolean;
 }
 
 export interface State {
@@ -47,7 +49,13 @@ export interface State {
 
 const KEY = "examlens.v2";
 
-export const DEFAULT_SETTINGS: Settings = { theme: "system", textSize: "normal", focusMinutes: 25, breakMinutes: 5 };
+export const DEFAULT_SETTINGS: Settings = {
+  theme: "system",
+  textSize: "normal",
+  focusMinutes: 25,
+  breakMinutes: 5,
+  guideHidden: false,
+};
 
 /** Stable id for a plan session, so ticks survive re-planning on later days. */
 export function sessionKey(day: { date: Date }, item: { label: string; kind: string }): string {
