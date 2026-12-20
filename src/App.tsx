@@ -1,0 +1,287 @@
+import { useEffect, useMemo, useState } from "react";
+import { Overview } from "./components/Overview";
+import { PlanView } from "./components/PlanView";
+import { RepeatsView } from "./components/RepeatsView";
+import { SyllabusView } from "./components/SyllabusView";
+import { TopicsView } from "./components/TopicsView";
+import { Upload } from "./components/Upload";
+import { SAMPLE_COURSE, SAMPLE_PAPERS, SAMPLE_SYLLABUS } from "./data/samples";
+import type { Analysis } from "./engine/analyze";
+import { buildPlan } from "./engine/plan";
+import { detectYear, type Paper } from "./engine/split";
+import { download, toMarkdown } from "./lib/export";
+import { runAnalysis } from "./lib/runAnalysis";
+
+type Tab = "overview" | "topics" | "repeats" | "syllabus" | "plan";
+const TABS: Array<[Tab, string]> = [
+  ["overview", "Overview"],
+  ["topics", "Topics"],
+  ["repeats", "Repeated questions"],
+  ["syllabus", "Syllabus check"],
+  ["plan", "Revision plan"],
+];
+
+const STRICTNESS: Record<string, number> = { loose: 0.12, balanced: 0.18, strict: 0.26 };
+
+function isoDate(d: Date) {
+  const off = d.getTimezoneOffset();
+  return new Date(d.getTime() - off * 60000).toISOString().slice(0, 10);
+}
+
+function load<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+function save(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* storage may be unavailable; the app still works */
+  }
+}
+
+export default function App() {
+  const [papers, setPapers] = useState<Paper[]>(() => load("examlens.papers", []));
+  const [course, setCourse] = useState<string>(() => load("examlens.course", ""));
+  const [analysis, setAnalysis] = useState<Analysis | null>(null);
+  const [ms, setMs] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [tab, setTab] = useState<Tab>("overview");
+  const [openTopic, setOpenTopic] = useState<string | null>(null);
+  const [strictness, setStrictness] = useState<keyof typeof STRICTNESS>("balanced");
+  const [syllabus, setSyllabus] = useState<string>(() => load("examlens.syllabus", ""));
+  const [examDate, setExamDate] = useState<string>(() =>
+    load("examlens.examDate", isoDate(new Date(Date.now() + 10 * 86400000))),
+  );
+  const [hoursPerDay, setHoursPerDay] = useState<number>(() => load("examlens.hours", 4));
+  const [done, setDone] = useState<Set<string>>(() => new Set(load<string[]>("examlens.done", [])));
+
+  useEffect(() => save("examlens.papers", papers), [papers]);
+  useEffect(() => save("examlens.course", course), [course]);
+  useEffect(() => save("examlens.syllabus", syllabus), [syllabus]);
+  useEffect(() => save("examlens.examDate", examDate), [examDate]);
+  useEffect(() => save("examlens.hours", hoursPerDay), [hoursPerDay]);
+  useEffect(() => save("examlens.done", [...done]), [done]);
+
+  async function analyse(list = papers, strict = strictness) {
+    if (!list.length) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await runAnalysis(list, { topicThreshold: STRICTNESS[strict] });
+      if (result.analysis.questions.length === 0) {
+        setError("No questions were found. Check that the papers number their questions, e.g. “Q1.” or “1.”.");
+        return;
+      }
+      setAnalysis(result.analysis);
+      setMs(result.ms);
+      setTab("overview");
+      setDone(new Set());
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Analysis failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function loadSample() {
+    const list = SAMPLE_PAPERS.map((p, i) => ({
+      id: `sample-${i}`,
+      name: p.name,
+      year: detectYear(p.name, p.text) ?? 2021 + i,
+      text: p.text,
+    }));
+    setPapers(list);
+    setCourse(SAMPLE_COURSE);
+    setSyllabus(SAMPLE_SYLLABUS);
+    void analyse(list);
+  }
+
+  const [today] = useState(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d;
+  });
+  const days = useMemo(
+    () => Math.round((new Date(`${examDate}T00:00:00`).getTime() - today.getTime()) / 86400000),
+    [examDate, today],
+  );
+
+  const plan = useMemo(
+    () => (analysis && days > 0 ? buildPlan(analysis.topics, { days: Math.min(days, 60), hoursPerDay, start: today }) : []),
+    [analysis, days, hoursPerDay, today],
+  );
+
+  const openInTopics = (id: string) => {
+    setOpenTopic(id);
+    setTab("topics");
+  };
+
+  const toggleDone = (key: string) =>
+    setDone((s) => {
+      const n = new Set(s);
+      if (n.has(key)) n.delete(key);
+      else n.add(key);
+      return n;
+    });
+
+  return (
+    <div className="app">
+      <header className="masthead">
+        <button className="brand" onClick={() => setAnalysis(null)} aria-label="ExamLens home">
+          <span className="logo" aria-hidden>
+            ◎
+          </span>
+          ExamLens
+        </button>
+        <span className="privacy">Runs in your browser · nothing is uploaded</span>
+      </header>
+
+      {!analysis ? (
+        <main>
+          <section className="hero">
+            <h1>
+              Your past papers already know <mark>what's coming</mark>.
+            </h1>
+            <p className="lede">
+              Drop in a few years of exam papers. ExamLens groups every question by topic, finds the ones that keep
+              coming back, predicts what your next paper will ask, and turns it into a day-by-day revision plan.
+            </p>
+          </section>
+          <input
+            className="course-input"
+            placeholder="Course name (optional), e.g. Operating Systems"
+            value={course}
+            onChange={(e) => setCourse(e.target.value)}
+            aria-label="Course name"
+          />
+          <Upload papers={papers} setPapers={setPapers} onSample={loadSample} onAnalyze={() => void analyse()} busy={busy} />
+          {error && (
+            <p className="errors" role="alert">
+              {error}
+            </p>
+          )}
+          <HowItWorks />
+        </main>
+      ) : (
+        <main>
+          <div className="results-head">
+            <div>
+              <p className="eyebrow">Analysis</p>
+              <h1 className="results-title">{course || "Your course"}</h1>
+              <p className="muted small">
+                {analysis.papers.length} papers · {analysis.years[0]}–{analysis.years.at(-1)} · analysed in{" "}
+                {ms < 1000 ? `${Math.max(1, Math.round(ms))} ms` : `${(ms / 1000).toFixed(1)} s`} on your device
+              </p>
+            </div>
+            <div className="results-actions">
+              <label className="small muted">
+                Topic grouping{" "}
+                <select
+                  value={strictness}
+                  onChange={(e) => {
+                    const s = e.target.value as keyof typeof STRICTNESS;
+                    setStrictness(s);
+                    void analyse(papers, s);
+                  }}
+                >
+                  <option value="loose">Broad topics</option>
+                  <option value="balanced">Balanced</option>
+                  <option value="strict">Narrow topics</option>
+                </select>
+              </label>
+              <button
+                className="btn"
+                onClick={() => download(`examlens-${(course || "report").replace(/\W+/g, "-").toLowerCase()}.md`, toMarkdown(analysis, plan, course || "Your course"))}
+              >
+                Export report
+              </button>
+              <button className="btn" onClick={() => setAnalysis(null)}>
+                Edit papers
+              </button>
+            </div>
+          </div>
+
+          <nav className="tabs" role="tablist">
+            {TABS.map(([id, label]) => (
+              <button
+                key={id}
+                role="tab"
+                aria-selected={tab === id}
+                className={`tab ${tab === id ? "active" : ""}`}
+                onClick={() => setTab(id)}
+              >
+                {label}
+                {id === "repeats" && analysis.repeats.length > 0 && <span className="count">{analysis.repeats.length}</span>}
+              </button>
+            ))}
+          </nav>
+
+          <div className="panel" role="tabpanel">
+            {busy && <div className="busy">Re-analysing…</div>}
+            {tab === "overview" && <Overview analysis={analysis} onOpenTopic={openInTopics} />}
+            {tab === "topics" && <TopicsView key={openTopic ?? "none"} analysis={analysis} openId={openTopic} />}
+            {tab === "repeats" && <RepeatsView analysis={analysis} />}
+            {tab === "syllabus" && (
+              <SyllabusView analysis={analysis} syllabus={syllabus} setSyllabus={setSyllabus} onOpenTopic={openInTopics} />
+            )}
+            {tab === "plan" && (
+              <PlanView
+                plan={plan}
+                examDate={examDate}
+                setExamDate={setExamDate}
+                hoursPerDay={hoursPerDay}
+                setHoursPerDay={setHoursPerDay}
+                done={done}
+                toggleDone={toggleDone}
+                onExport={() => download("examlens-plan.md", toMarkdown(analysis, plan, course || "Your course"))}
+              />
+            )}
+          </div>
+          <p className="disclaimer muted small">
+            Predictions come from patterns in the papers you added, not from the examiner. Treat them as a guide to
+            priorities, not a promise, and still cover the whole syllabus.
+          </p>
+        </main>
+      )}
+      <footer className="footer muted small">
+        Built by Himanshu for Arbiter Hacks V1 · open source ·{" "}
+        <a href="https://github.com/Himanshu-2005-code/examlens" target="_blank" rel="noreferrer">
+          GitHub
+        </a>
+      </footer>
+    </div>
+  );
+}
+
+function HowItWorks() {
+  const steps: Array<[string, string]> = [
+    ["Read", "PDFs are parsed in your browser. Each paper is split into questions and sub-parts, and marks like “[5]” are read off."],
+    ["Understand", "Each question becomes a TF-IDF vector of its topic words, with instruction words like “explain” and table names removed."],
+    ["Group", "Average-linkage clustering on cosine similarity groups questions into topics and spots near-identical repeats across years."],
+    ["Predict", "A recency-weighted Bayesian estimate gives each topic's chance of appearing next, times the marks it usually carries."],
+    ["Plan", "Your days and hours are split by expected marks, with spaced revision for top topics and a final mock paper."],
+  ];
+  return (
+    <section className="how">
+      <h2 className="section-title">How it works</h2>
+      <ol className="how-steps">
+        {steps.map(([t, d], i) => (
+          <li key={t}>
+            <span className="step-num">{i + 1}</span>
+            <div>
+              <strong>{t}</strong>
+              <p className="muted small">{d}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
