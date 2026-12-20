@@ -1,0 +1,261 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { shareUrl } from "../lib/share";
+import { Link, navigate } from "../state/router";
+import { useStore } from "../state/store";
+
+interface NavItem {
+  id: string;
+  label: string;
+  icon: string;
+  to: string;
+}
+
+export const NAV: Array<{ group: string; items: NavItem[] }> = [
+  {
+    group: "Study",
+    items: [
+      { id: "dashboard", label: "Dashboard", icon: "◎", to: "/dashboard" },
+      { id: "plan", label: "Revision plan", icon: "▦", to: "/plan" },
+      { id: "practice", label: "Practice", icon: "✎", to: "/practice" },
+      { id: "exam", label: "Mock exam", icon: "⏱", to: "/exam" },
+      { id: "focus", label: "Focus timer", icon: "◔", to: "/focus" },
+    ],
+  },
+  {
+    group: "Insights",
+    items: [
+      { id: "topics", label: "Topics", icon: "≡", to: "/topics" },
+      { id: "repeats", label: "Repeated questions", icon: "↻", to: "/repeats" },
+      { id: "syllabus", label: "Syllabus check", icon: "☑", to: "/syllabus" },
+      { id: "accuracy", label: "Accuracy check", icon: "✓", to: "/accuracy" },
+    ],
+  },
+  {
+    group: "Library",
+    items: [
+      { id: "papers", label: "Past papers", icon: "▤", to: "/papers" },
+      { id: "courses", label: "My courses", icon: "▣", to: "/courses" },
+    ],
+  },
+];
+
+const MOBILE_TABS = ["dashboard", "plan", "practice", "exam"];
+
+export function Shell({ page, children, minimal }: { page: string; children: ReactNode; minimal?: boolean }) {
+  const { state, course, setActive, saveError } = useStore();
+  const [open, setOpen] = useState(false);
+  const [toast, setToast] = useState("");
+  const [now] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(""), 3500);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const daysLeft = course ? Math.round((new Date(`${course.examDate}T00:00:00`).getTime() - now) / 86400000) + 1 : 0;
+
+  async function share() {
+    if (!course) return;
+    const url = shareUrl({
+      course: course.name,
+      syllabus: course.syllabus,
+      papers: course.papers.map(({ name, year, text }) => ({ name, year, text })),
+    });
+    try {
+      await navigator.clipboard.writeText(url);
+      setToast("Share link copied. The papers travel inside the link, not through a server.");
+    } catch {
+      window.prompt("Copy this link:", url);
+    }
+  }
+
+  if (minimal) {
+    return (
+      <div className="app-minimal">
+        <header className="masthead">
+          <Link to="/welcome" className="brand">
+            <span className="logo" aria-hidden>
+              ◎
+            </span>
+            ExamLens
+          </Link>
+          <nav className="mini-nav">
+            <Link to="/help">Help</Link>
+            <Link to="/settings">Settings</Link>
+          </nav>
+        </header>
+        <main className="content">{children}</main>
+        <Footer />
+      </div>
+    );
+  }
+
+  const hasPapers = Boolean(course?.papers.length);
+  const allItems = NAV.flatMap((g) => g.items);
+  const current = allItems.find((i) => i.id === page);
+
+  return (
+    <div className={`shell ${open ? "nav-open" : ""}`}>
+      <aside className="sidebar" aria-label="Main menu">
+        <Link to={hasPapers ? "/dashboard" : "/welcome"} className="brand" onClick={() => setOpen(false)}>
+          <span className="logo" aria-hidden>
+            ◎
+          </span>
+          ExamLens
+        </Link>
+
+        {state.courses.length > 0 && (
+          <div className="course-switch">
+            <label className="label" htmlFor="course-select">
+              Course
+            </label>
+            <select
+              id="course-select"
+              value={course?.id ?? ""}
+              onChange={(e) => {
+                if (e.target.value === "__new") {
+                  navigate("/welcome");
+                  return;
+                }
+                setActive(e.target.value);
+              }}
+            >
+              {state.courses.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+              <option value="__new">+ New course…</option>
+            </select>
+          </div>
+        )}
+
+        <nav>
+          {NAV.map((g) => (
+            <div key={g.group} className="nav-group">
+              <p className="nav-title">{g.group}</p>
+              {g.items.map((item) => (
+                <Link
+                  key={item.id}
+                  to={item.to}
+                  className={`nav-item ${page === item.id ? "active" : ""} ${!hasPapers && g.group !== "Library" ? "disabled" : ""}`}
+                  aria-current={page === item.id ? "page" : undefined}
+                  onClick={() => setOpen(false)}
+                >
+                  <span className="nav-icon" aria-hidden>
+                    {item.icon}
+                  </span>
+                  {item.label}
+                </Link>
+              ))}
+            </div>
+          ))}
+        </nav>
+
+        <div className="nav-bottom">
+          <Link to="/settings" className={`nav-item ${page === "settings" ? "active" : ""}`} onClick={() => setOpen(false)}>
+            <span className="nav-icon" aria-hidden>
+              ⚙
+            </span>
+            Settings
+          </Link>
+          <Link to="/help" className={`nav-item ${page === "help" ? "active" : ""}`} onClick={() => setOpen(false)}>
+            <span className="nav-icon" aria-hidden>
+              ?
+            </span>
+            Help & FAQ
+          </Link>
+          <p className="privacy-note">🔒 Everything stays on this device</p>
+        </div>
+      </aside>
+      <div className="scrim" onClick={() => setOpen(false)} aria-hidden />
+
+      <div className="main">
+        <header className="topbar">
+          <button className="icon-btn menu-btn" onClick={() => setOpen((o) => !o)} aria-label="Open menu" aria-expanded={open}>
+            ☰
+          </button>
+          <div className="topbar-title">
+            <span className="crumb">{course?.name ?? "ExamLens"}</span>
+            {current && <span className="crumb-page"> / {current.label}</span>}
+          </div>
+          <div className="topbar-actions">
+            {course && hasPapers && (
+              <Link to="/settings" className={`countdown ${daysLeft <= 3 ? "urgent" : ""}`} title="Change the exam date">
+                {daysLeft > 0 ? `${daysLeft} day${daysLeft === 1 ? "" : "s"} to exam` : daysLeft === 0 ? "Exam today" : "Set exam date"}
+              </Link>
+            )}
+            {hasPapers && (
+              <button className="btn btn-small" onClick={() => void share()}>
+                Share
+              </button>
+            )}
+          </div>
+        </header>
+        {saveError && (
+          <p className="errors banner" role="alert">
+            {saveError}
+          </p>
+        )}
+        <main className="content">{children}</main>
+        <Footer />
+      </div>
+
+      {hasPapers && (
+        <nav className="tabbar" aria-label="Quick menu">
+          {MOBILE_TABS.map((id) => {
+            const item = allItems.find((i) => i.id === id)!;
+            return (
+              <Link key={id} to={item.to} className={`tab-item ${page === id ? "active" : ""}`}>
+                <span aria-hidden>{item.icon}</span>
+                {item.label.split(" ")[0]}
+              </Link>
+            );
+          })}
+          <button className={`tab-item ${open ? "active" : ""}`} onClick={() => setOpen(true)}>
+            <span aria-hidden>☰</span>
+            More
+          </button>
+        </nav>
+      )}
+      {toast && (
+        <div className="toast" role="status">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Footer() {
+  return (
+    <footer className="footer muted small">
+      ExamLens · built by Himanshu for Arbiter Hacks V1 · open source on{" "}
+      <a href="https://github.com/Himanshu-2005-code/examlens" target="_blank" rel="noreferrer">
+        GitHub
+      </a>
+    </footer>
+  );
+}
+
+export function PageHeader({ title, lede, children }: { title: string; lede?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="page-head">
+      <div>
+        <h1 className="page-title">{title}</h1>
+        {lede && <p className="muted page-lede">{lede}</p>}
+      </div>
+      {children && <div className="page-actions">{children}</div>}
+    </div>
+  );
+}
+
+export function Loading({ what = "Analysing your papers…" }: { what?: string }) {
+  return (
+    <div className="loading" role="status">
+      <span className="spinner" aria-hidden />
+      {what}
+    </div>
+  );
+}

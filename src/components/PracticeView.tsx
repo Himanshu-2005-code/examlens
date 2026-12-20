@@ -55,7 +55,7 @@ export function PracticeView({ analysis, course, confidence, setConfidence, onPl
         </span>
       </div>
 
-      <article className="flashcard" tabIndex={0} aria-live="polite">
+      <article key={topic.id} className="flashcard" tabIndex={0} aria-live="polite">
         <p className="eyebrow">
           Topic {(index % analysis.topics.length) + 1} of {order.length} · {Math.round(topic.probability * 100)}% likely next
           paper

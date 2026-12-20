@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { CountUp } from "./CountUp";
 import type { Analysis, Topic } from "../engine/analyze";
 import { BLOOM_ORDER, TYPE_ORDER, bloomLevel, mixOf, questionType } from "../engine/classify";
 
@@ -43,7 +44,7 @@ function StackBar<K extends string>({
       <div className="stack" role="img" aria-label={keys.map((k) => `${labels[k]} ${pct(parts[k] / total)}`).join(", ")}>
         {keys.map((k, i) =>
           parts[k] ? (
-            <span key={k} className={`seg seg-${i}`} style={{ width: pct(parts[k] / total) }} title={`${labels[k]}: ${pct(parts[k] / total)}`} />
+            <span key={k} className={`segbtn seg-${i}`} style={{ width: pct(parts[k] / total) }} title={`${labels[k]}: ${pct(parts[k] / total)}`} />
           ) : null,
         )}
       </div>
@@ -210,7 +211,9 @@ export function Overview({ analysis, onOpenTopic }: { analysis: Analysis; onOpen
 function Stat({ value, label, highlight }: { value: number | string; label: string; highlight?: boolean }) {
   return (
     <div className={`stat ${highlight ? "stat-hl" : ""}`}>
-      <div className="stat-value">{value}</div>
+      <div className="stat-value">
+        <CountUp value={value} />
+      </div>
       <div className="stat-label">{label}</div>
     </div>
   );

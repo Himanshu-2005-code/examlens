@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { detectYear, splitQuestions, type Paper } from "../engine/split";
+import { Link } from "../state/router";
 
 interface Props {
   papers: Paper[];
@@ -7,13 +8,16 @@ interface Props {
   onSample: () => void;
   onAnalyze: () => void;
   busy: boolean;
+  analyzeLabel?: string;
+  /** Show an Edit link per paper (Papers page). */
+  editable?: boolean;
 }
 
 const thisYear = new Date().getFullYear();
 let counter = 0;
 const newId = () => `paper-${Date.now().toString(36)}-${counter++}`;
 
-export function Upload({ papers, setPapers, onSample, onAnalyze, busy }: Props) {
+export function Upload({ papers, setPapers, onSample, onAnalyze, busy, analyzeLabel = "Analyse papers →", editable }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [paste, setPaste] = useState("");
@@ -138,7 +142,9 @@ export function Upload({ papers, setPapers, onSample, onAnalyze, busy }: Props) 
         </ul>
       )}
 
-      {papers.length === 0 ? (
+      {papers.length === 0 && editable ? (
+        <p className="muted">No papers in this course yet. Add some above.</p>
+      ) : papers.length === 0 ? (
         <div className="sample-cta">
           <p>No papers to hand? See it work on five years of a sample DBMS end-sem exam.</p>
           <button className="btn btn-primary" onClick={onSample}>
@@ -172,8 +178,15 @@ export function Upload({ papers, setPapers, onSample, onAnalyze, busy }: Props) 
                       />
                     </td>
                     <td>{splitQuestions(p).length}</td>
-                    <td>
-                      <button className="link-btn" onClick={() => remove(p.id)} aria-label={`Remove ${p.name}`}>
+                    <td className="row-actions">
+                      {editable && <Link to={`/papers/${p.id}`}>Edit text</Link>}
+                      <button
+                        className="link-btn"
+                        onClick={() => {
+                          if (!editable || window.confirm(`Remove ${p.name} from this course?`)) remove(p.id);
+                        }}
+                        aria-label={`Remove ${p.name}`}
+                      >
                         Remove
                       </button>
                     </td>
@@ -188,7 +201,7 @@ export function Upload({ papers, setPapers, onSample, onAnalyze, busy }: Props) 
                 : `${papers.length} papers across ${distinctYears} years.`}
             </p>
             <button className="btn btn-primary" onClick={onAnalyze} disabled={busy || papers.length === 0}>
-              {busy ? "Analysing…" : "Analyse papers →"}
+              {busy ? "Analysing…" : analyzeLabel}
             </button>
           </div>
         </>

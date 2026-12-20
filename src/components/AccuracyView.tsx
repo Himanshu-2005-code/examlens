@@ -1,4 +1,5 @@
 import type { BacktestResult } from "../engine/backtest";
+import { CountUp } from "./CountUp";
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
@@ -23,11 +24,15 @@ export function AccuracyView({ result, years }: { result: BacktestResult | null;
       </p>
       <div className="stats">
         <div className="stat stat-hl">
-          <div className="stat-value">{pct(result.marksCovered)}</div>
+          <div className="stat-value">
+            <CountUp value={pct(result.marksCovered)} />
+          </div>
           <div className="stat-label">of the hidden paper's marks were in our top topics</div>
         </div>
         <div className="stat">
-          <div className="stat-value">{pct(result.randomCovered)}</div>
+          <div className="stat-value">
+            <CountUp value={pct(result.randomCovered)} />
+          </div>
           <div className="stat-label">if you had picked the same number of topics at random</div>
         </div>
         <div className="stat">
@@ -35,7 +40,9 @@ export function AccuracyView({ result, years }: { result: BacktestResult | null;
           <div className="stat-label">better than random</div>
         </div>
         <div className="stat">
-          <div className="stat-value">{pct(result.hitRate)}</div>
+          <div className="stat-value">
+            <CountUp value={pct(result.hitRate)} />
+          </div>
           <div className="stat-label">of our top topics actually appeared</div>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import type { PlanDay } from "../engine/plan";
+import { sessionKey } from "../state/store";
 
 interface Props {
   plan: PlanDay[];
@@ -28,7 +29,7 @@ export function PlanView({
   weakCount,
 }: Props) {
   const totalItems = plan.reduce((s, d) => s + d.items.length, 0);
-  const doneCount = plan.reduce((s, d) => s + d.items.filter((_, i) => done.has(`${d.index}:${i}`)).length, 0);
+  const doneCount = plan.reduce((s, d) => s + d.items.filter((it) => done.has(sessionKey(d, it))).length, 0);
 
   return (
     <div>
@@ -80,8 +81,8 @@ export function PlanView({
                 </header>
                 {day.items.length === 0 && <p className="muted small">Buffer day — catch up or rest.</p>}
                 <ul>
-                  {day.items.map((item, i) => {
-                    const key = `${day.index}:${i}`;
+                  {day.items.map((item) => {
+                    const key = sessionKey(day, item);
                     return (
                       <li key={key} className={`plan-item kind-${item.kind} ${done.has(key) ? "is-done" : ""}`}>
                         <label>

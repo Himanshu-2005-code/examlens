@@ -8,7 +8,11 @@ Everything runs in your browser. Papers are never uploaded, there is no account,
 
 **Live demo:** https://examlens-kappa.vercel.app (click **Try with sample papers** for an instant demo)
 
-![Overview: must-do topics and topic × year heat map](docs/overview.png)
+![Dashboard: today's sessions, progress, must-do topics](docs/overview.png)
+
+| Topic page | Mock exam marking | Dark mode | Phone |
+|---|---|---|---|
+| ![Topic page](docs/topic.png) | ![Exam marking](docs/exam-mode.png) | ![Dark mode](docs/dark.png) | ![Phone](docs/mobile.png) |
 
 ## Why
 
@@ -33,6 +37,12 @@ Every student does this by hand before an exam: spread out five years of papers 
 | **Revision plan** | Pick the exam date and hours per day. Time is split by expected marks and your practice ratings, top topics get a spaced second pass, and the last day is a timed mock paper. Tick sessions off; progress is saved. |
 | **Export and share** | Add the plan to Google/Apple/Outlook calendar (.ics), download Markdown, print, or copy a share link for classmates. The papers travel inside the link's `#fragment`, which browsers never send to a server. |
 | **Works offline** | Installable app (PWA). After the first visit it works without internet. |
+| **Mock exam mode** | Sit the predicted paper under a timer, write answers in the app, then mark yourself: ExamLens ticks the terms past questions use and checks length, suggests a mark, and keeps your score history. |
+| **Topic pages** | Every topic gets its own page: chance of appearing, marks by year, every past question, your own notes, a confidence rating and an answer-writing box. |
+| **Focus timer** | A Pomodoro timer linked to today's sessions, with study time tracked over the week. |
+| **Several courses** | Keep separate papers, plans and progress for each subject; switch from the sidebar. |
+| **Edit papers** | Fix OCR mistakes in-app, with a live preview of how each question is read. |
+| **Settings** | Dark mode, large text, timer lengths, backup and restore, reset. A built-in Help & FAQ page covers everything else. |
 
 ![Accuracy check: predicting 2024 and 2025 from earlier papers](docs/accuracy.png)
 
@@ -86,7 +96,7 @@ Analysis and the accuracy check run in a **Web Worker**, so the page stays respo
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # 55 unit tests (Vitest)
+npm test         # 57 unit tests (Vitest)
 npm run lint     # oxlint
 npm run build    # type-check + production build
 ```
@@ -106,9 +116,12 @@ src/
     backtest.ts    accuracy check on held-out papers
     mockPaper.ts   predicted paper
     classify.ts    question type and Bloom's level
+    marking.ts     key-term and length check for self-marking
     __tests__/     unit tests
   lib/             browser glue: pdf.js, OCR, Web Worker, export, share links
-  components/      React views
+  state/           multi-course store (localStorage), hash router, analysis hook
+  pages/           one file per page: dashboard, plan, practice, exam, focus, topics, …
+  components/      shared views: app shell and menus, charts, answer box
   data/samples.ts  five sample papers for the demo
 ```
 
