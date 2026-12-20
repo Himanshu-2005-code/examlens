@@ -53,7 +53,7 @@ export function backtest(papers: Paper[], options: AnalyzeOptions = {}, maxFolds
       let best = -1;
       let bestId = "";
       for (const t of model.topics) {
-        const s = similarityToTopic(q.text, t, model.idf);
+        const s = similarityToTopic(q.text, t, model.idf, undefined, options.embeddings?.[q.text] ?? null);
         if (s > best) {
           best = s;
           bestId = t.id;

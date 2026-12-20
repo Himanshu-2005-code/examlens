@@ -62,3 +62,36 @@ export function centroid(vectors: SparseVector[]): SparseVector {
   for (const [t, w] of sum) sum.set(t, w / norm);
   return sum;
 }
+
+/** Dense embedding helpers (sentence vectors from the on-device AI model). */
+export type Dense = number[];
+
+export function dot(a: Dense, b: Dense): number {
+  let s = 0;
+  for (let i = 0; i < a.length; i++) s += a[i] * b[i];
+  return s;
+}
+
+export function meanDense(vs: Dense[]): Dense | null {
+  if (!vs.length) return null;
+  const out = new Array<number>(vs[0].length).fill(0);
+  for (const v of vs) for (let i = 0; i < v.length; i++) out[i] += v[i];
+  const n = Math.sqrt(out.reduce((s, x) => s + x * x, 0)) || 1;
+  return out.map((x) => x / n);
+}
+
+/**
+ * Map a raw sentence-embedding cosine onto the same scale as TF-IDF cosine.
+ * Unrelated exam questions sit around 0.15–0.25, so that band maps to ~0.
+ */
+export function semanticScore(e: number): number {
+  return Math.min(1, Math.max(0, (e - SEM_FLOOR) / (1 - SEM_FLOOR)));
+}
+export const SEM_FLOOR = 0.3;
+/** Weight of the AI (meaning) signal in the hybrid similarity. */
+export const SEM_WEIGHT = 0.5;
+
+export function hybrid(lexical: number, semantic: number | null): number {
+  if (semantic === null) return lexical;
+  return (1 - SEM_WEIGHT) * lexical + SEM_WEIGHT * semanticScore(semantic);
+}

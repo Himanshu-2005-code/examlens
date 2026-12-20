@@ -1,7 +1,7 @@
 import { agglomerate } from "./cluster";
 import { splitQuestions, type Paper, type Question } from "./split";
 import { buildSurfaceMap, features } from "./text";
-import { centroid, cosine, tfidf, type SparseVector } from "./vectors";
+import { centroid, cosine, dot, hybrid, meanDense, tfidf, type Dense, type SparseVector } from "./vectors";
 
 export interface Occurrence {
   year: number;
@@ -41,6 +41,8 @@ export interface Topic {
   cycle: number | null;
   repeats: RepeatGroup[];
   centroid: SparseVector;
+  /** Mean sentence embedding of the topic's questions, when AI is on. */
+  semCentroid: Dense | null;
 }
 
 export interface Analysis {
@@ -54,6 +56,8 @@ export interface Analysis {
   /** Share of questions whose marks could be read. */
   marksCoverage: number;
   idf: Map<string, number>;
+  /** True when the on-device AI model's embeddings were used. */
+  semantic: boolean;
 }
 
 export interface AnalyzeOptions {
@@ -63,9 +67,11 @@ export interface AnalyzeOptions {
   repeatThreshold?: number;
   /** How much each older year counts relative to the next newer one. */
   decay?: number;
+  /** Sentence embeddings keyed by question text (from the on-device AI model). */
+  embeddings?: Record<string, Dense>;
 }
 
-const DEFAULTS: Required<AnalyzeOptions> = {
+const DEFAULTS: Required<Omit<AnalyzeOptions, "embeddings">> = {
   topicThreshold: 0.18,
   repeatThreshold: 0.5,
   decay: 0.75,
@@ -153,8 +159,17 @@ export function cycleOf(appeared: boolean[]): { due: boolean; cycle: number | nu
   return { due: appeared.length - idx[idx.length - 1] === g, cycle: g };
 }
 
-function findRepeats(qs: Question[], vecs: SparseVector[], threshold: number): RepeatGroup[] {
-  const groups = agglomerate(vecs, threshold);
+function findRepeats(
+  qs: Question[],
+  vecs: SparseVector[],
+  threshold: number,
+  embs: Array<Dense | null>,
+): RepeatGroup[] {
+  const groups = agglomerate(vecs, threshold, (i, j) => {
+    const a = embs[i];
+    const b = embs[j];
+    return hybrid(cosine(vecs[i], vecs[j]), a && b ? dot(a, b) : null);
+  });
   const out: RepeatGroup[] = [];
   for (const g of groups) {
     const years = [...new Set(g.map((i) => qs[i].year))].sort((a, b) => a - b);
@@ -196,7 +211,11 @@ export function analyze(papers: Paper[], options: AnalyzeOptions = {}): Analysis
   // When a question's marks are unknown, assume the paper's average.
   const fallbackMarks = withMarks.length ? withMarks.reduce((s, q) => s + (q.marks ?? 0), 0) / withMarks.length : 1;
 
-  const clusters = agglomerate(vectors, opts.topicThreshold);
+  const embs: Array<Dense | null> = questions.map((q) => options.embeddings?.[q.text] ?? null);
+  const semantic = embs.length > 0 && embs.every(Boolean);
+  const clusters = agglomerate(vectors, opts.topicThreshold, (i, j) =>
+    hybrid(cosine(vectors[i], vectors[j]), semantic ? dot(embs[i]!, embs[j]!) : null),
+  );
   const topics: Topic[] = clusters.map((idxs, k) => {
     const qs = idxs.map((i) => questions[i]);
     const vecs = idxs.map((i) => vectors[i]);
@@ -232,8 +251,9 @@ export function analyze(papers: Paper[], options: AnalyzeOptions = {}): Analysis
       trend: trendOf(appeared),
       due,
       cycle,
-      repeats: findRepeats(qs, vecs, opts.repeatThreshold),
+      repeats: findRepeats(qs, vecs, opts.repeatThreshold, semantic ? idxs.map((i) => embs[i]) : idxs.map(() => null)),
       centroid: center,
+      semCentroid: semantic ? meanDense(idxs.map((i) => embs[i]!)) : null,
     };
   });
 
@@ -244,7 +264,7 @@ export function analyze(papers: Paper[], options: AnalyzeOptions = {}): Analysis
     .flatMap((t) => t.repeats)
     .sort((a, b) => b.years.length - a.years.length || b.years[b.years.length - 1] - a.years[a.years.length - 1]);
 
-  return { papers, years, questions, topics, repeats, marksPerPaper, marksCoverage, idf };
+  return { papers, years, questions, topics, repeats, marksPerPaper, marksCoverage, idf, semantic };
 }
 
 /** Similarity between an arbitrary piece of text and a topic. */
@@ -253,7 +273,13 @@ export function similarityToTopic(
   topic: Topic,
   idf: Map<string, number>,
   ignore: Set<string> = new Set(),
+  textEmbedding: Dense | null = null,
 ): number {
+  const sem = textEmbedding && topic.semCentroid ? dot(textEmbedding, topic.semCentroid) : null;
+  return hybrid(lexicalToTopic(text, topic, idf, ignore), sem);
+}
+
+function lexicalToTopic(text: string, topic: Topic, idf: Map<string, number>, ignore: Set<string>): number {
   const maxIdf = Math.max(1, ...idf.values());
   const vec: SparseVector = new Map();
   let norm = 0;

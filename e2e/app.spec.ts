@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+import { expect, test } from "./test";
 import { fileURLToPath } from "node:url";
 
 const fixture = (name: string) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
@@ -10,6 +11,7 @@ const PAGES = [
   ["Mock exam", "Mock exam"],
   ["Focus timer", "Focus timer"],
   ["Topics", "Topics"],
+  ["Ask your papers", "Ask your papers"],
   ["Repeated questions", "Repeated questions"],
   ["Syllabus check", "Syllabus check"],
   ["Accuracy check", "Accuracy check"],
@@ -72,7 +74,7 @@ test("ratings, notes, plan ticks and settings survive a reload", async ({ page }
 
   await page.goto("/#/settings");
   await page.getByLabel("Exam date").fill("2027-01-20");
-  await page.getByRole("button", { name: "Dark" }).click();
+  await page.getByRole("button", { name: "Dark", exact: true }).click();
 
   await page.reload();
   await page.goto("/#/topics/t0");
@@ -316,9 +318,46 @@ test("a brand-new user can reach every page and is told what to do first", async
 
 test("each page offers a next step, and the journey goes round", async ({ page }) => {
   await loadSample(page);
-  const order = ["Topics", "Repeated questions", "Syllabus check", "Accuracy check", "Practice", "Mock exam", "Revision plan", "Focus timer", "Good"];
+  const order = ["Topics", "Ask your papers", "Repeated questions", "Syllabus check", "Accuracy check", "Practice", "Mock exam", "Revision plan", "Focus timer", "Good"];
   for (const heading of order) {
     await page.getByRole("navigation", { name: "Next step" }).getByRole("link").click();
     await expect(page.locator("h1").first()).toContainText(heading);
   }
+});
+
+test("Ask your papers finds past questions without the AI model", async ({ page }) => {
+  const errors = watchErrors(page);
+  await loadSample(page);
+  await page.goto("/#/ask");
+  await expect(page.getByText(/keyword/i).first()).toBeVisible();
+  await page.getByLabel("Your question").fill("ACID properties");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(page.getByText(/Asked \d+ times?/)).toBeVisible();
+  await expect(page.locator(".ask-hit").first()).toContainText("ACID");
+  await page.locator(".ask-hit a").first().click();
+  await expect(page).toHaveURL(/#\/topics\/t\d+/);
+  expect(errors).toEqual([]);
+});
+
+test("the top-bar switch changes light and dark mode, and accent and animation settings save", async ({ page }) => {
+  await loadSample(page);
+  const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
+  const before = await theme();
+  await page.getByRole("button", { name: /Switch to (dark|light) mode/ }).click();
+  expect(await theme()).not.toBe(before);
+  await page.goto("/#/settings");
+  await page.getByRole("button", { name: "teal accent" }).click();
+  await page.getByRole("button", { name: "Reduced" }).click();
+  await page.reload();
+  expect(await page.evaluate(() => [document.documentElement.dataset.accent, document.documentElement.dataset.motion])).toEqual(["teal", "reduced"]);
+});
+
+test("with Hugging Face unreachable the app says so and keeps working", async ({ page }) => {
+  await loadSample(page);
+  await page.goto("/#/settings");
+  await expect(page.locator(".ai-state")).toContainText(/couldn't|offline|too long|Keyword/i, { timeout: 30_000 });
+  await page.getByRole("button", { name: "Off (keywords only)" }).click();
+  await expect(page.locator(".ai-state")).toContainText("off");
+  await page.goto("/#/topics");
+  await expect(page.locator(".topic-list > li").first()).toBeVisible();
 });

@@ -41,6 +41,12 @@ export interface Settings {
   guideHidden: boolean;
   /** Optional name used to greet the student. Stays on this device. */
   name: string;
+  /** Use the on-device AI model (Hugging Face Transformers.js) to group questions by meaning. */
+  ai: boolean;
+  /** Play the opening animation and moving decorations. */
+  motion: "full" | "reduced";
+  /** Accent colour. */
+  accent: "amber" | "indigo" | "teal" | "rose";
 }
 
 export interface State {
@@ -58,6 +64,9 @@ export const DEFAULT_SETTINGS: Settings = {
   breakMinutes: 5,
   guideHidden: false,
   name: "",
+  ai: true,
+  motion: "full",
+  accent: "amber",
 };
 
 /** Stable id for a plan session, so ticks survive re-planning on later days. */

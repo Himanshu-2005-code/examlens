@@ -1,3 +1,4 @@
+import { PaperScene } from "../components/PaperScene";
 import { useSample } from "../components/useSample";
 import { Link, navigate } from "../state/router";
 import { useStore } from "../state/store";
@@ -11,6 +12,7 @@ const STEPS: Array<[string, string, string]> = [
 const PLACES: Array<[string, string, string, string]> = [
   ["◎", "Home", "/dashboard", "Your next step, today's sessions and your progress."],
   ["≡", "Topics", "/topics", "Every topic with its past questions, your notes and an answer box."],
+  ["✦", "Ask your papers", "/ask", "Type a question in your own words; AI finds every past version."],
   ["↻", "Repeated questions", "/repeats", "Questions asked again and again. Learn these first."],
   ["✓", "Accuracy check", "/accuracy", "Proof of how well the prediction works on your own papers."],
   ["✎", "Practice", "/practice", "Rate likely questions; weak topics get more time in your plan."],
@@ -50,7 +52,8 @@ export function WelcomePage() {
         </section>
       )}
 
-      <section className="hero">
+      <section className="hero hero-split">
+        <div className="hero-copy">
         <p className="eyebrow">For students preparing for university exams · free · private · works offline</p>
         <h1>
           Your past papers already know <mark>what's coming</mark>.
@@ -68,6 +71,9 @@ export function WelcomePage() {
           </button>
         </div>
         <p className="muted small">Takes about two minutes. No account. Your papers never leave this device.</p>
+        <p className="ai-note small">✦ On-device AI by Hugging Face Transformers.js reads questions by meaning.</p>
+        </div>
+        <PaperScene />
       </section>
 
       <section aria-label="How it works">

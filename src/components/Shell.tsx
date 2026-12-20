@@ -4,6 +4,8 @@ import { Link, navigate } from "../state/router";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { SavedChip } from "./SavedChip";
 import { TimerChip } from "./TimerChip";
+import { AiChip } from "./AiChip";
+import { ThemeToggle } from "./ThemeToggle";
 import { useStore } from "../state/store";
 
 interface NavItem {
@@ -22,6 +24,7 @@ export const NAV: Array<{ group: string; items: NavItem[] }> = [
     group: "1 · Learn what matters",
     items: [
       { id: "topics", label: "Topics", icon: "≡", to: "/topics" },
+      { id: "ask", label: "Ask your papers", icon: "✦", to: "/ask" },
       { id: "repeats", label: "Repeated questions", icon: "↻", to: "/repeats" },
       { id: "syllabus", label: "Syllabus check", icon: "☑", to: "/syllabus" },
       { id: "accuracy", label: "Accuracy check", icon: "✓", to: "/accuracy" },
@@ -48,7 +51,8 @@ export const NAV: Array<{ group: string; items: NavItem[] }> = [
 /** The order a student moves through the app; each page offers the next one. */
 export const JOURNEY: Array<{ id: string; why: string }> = [
   { id: "dashboard", why: "See every topic and its past questions" },
-  { id: "topics", why: "Learn the questions that keep coming back" },
+  { id: "topics", why: "Ask in your own words and find every past version" },
+  { id: "ask", why: "Learn the questions that keep coming back" },
   { id: "repeats", why: "Check which syllabus units were never asked" },
   { id: "syllabus", why: "See how accurate the prediction is" },
   { id: "accuracy", why: "Now rate how well you know each topic" },
@@ -105,7 +109,9 @@ export function Shell({ page, children, minimal }: { page: string; children: Rea
           </nav>
         </header>
         <main className="content">
-          <ErrorBoundary key={page}>{children}</ErrorBoundary>
+          <div className="page-enter" key={page}>
+            <ErrorBoundary>{children}</ErrorBoundary>
+          </div>
         </main>
         <Footer />
       </div>
@@ -207,6 +213,7 @@ export function Shell({ page, children, minimal }: { page: string; children: Rea
             {current && <span className="crumb-page"> / {current.label}</span>}
           </div>
           <div className="topbar-actions">
+            <AiChip />
             <SavedChip />
             {page !== "focus" && <TimerChip />}
             {course && hasPapers && (
@@ -219,6 +226,7 @@ export function Shell({ page, children, minimal }: { page: string; children: Rea
                 Share
               </button>
             )}
+            <ThemeToggle />
           </div>
         </header>
         {saveError && (
@@ -227,7 +235,9 @@ export function Shell({ page, children, minimal }: { page: string; children: Rea
           </p>
         )}
         <main className="content">
-          <ErrorBoundary key={page}>{children}</ErrorBoundary>
+          <div className="page-enter" key={page}>
+            <ErrorBoundary>{children}</ErrorBoundary>
+          </div>
           {hasPapers && <NextStep page={page} />}
         </main>
         <Footer />

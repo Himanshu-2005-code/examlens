@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { buildPlan, type PlanDay } from "./engine/plan";
 import { readShared } from "./lib/share";
 import { AccuracyPage } from "./pages/AccuracyPage";
+import { AskPage } from "./pages/AskPage";
 import { CoursesPage } from "./pages/CoursesPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { ExamPage } from "./pages/ExamPage";
@@ -18,12 +19,14 @@ import { TopicsPage } from "./pages/TopicsPage";
 import { SetupPage } from "./pages/SetupPage";
 import { WelcomePage } from "./pages/WelcomePage";
 import { FocusTicker } from "./components/FocusTicker";
+import { Intro } from "./components/Intro";
 import { NoPapers } from "./components/NoPapers";
 import { NAV } from "./components/Shell";
 import { Shell } from "./components/Shell";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { blankCourse, StoreProvider, useStore, type Course } from "./state/store";
 import { navigate, useRoute } from "./state/router";
+import { setAiEnabled } from "./lib/ai";
 import { useAnalysis, type AnalysisState } from "./state/useAnalysis";
 
 export interface PageProps {
@@ -41,6 +44,7 @@ export default function App() {
     <StoreProvider>
       <FocusTicker />
       <UpdateBanner />
+      <Intro />
       <Routes />
     </StoreProvider>
   );
@@ -54,7 +58,7 @@ function Routes() {
     d.setHours(0, 0, 0, 0);
     return d;
   });
-  const result = useAnalysis(course);
+  const result = useAnalysis(course, state.settings.ai);
 
   // Open a shared analysis as a new course.
   useEffect(() => {
@@ -74,7 +78,12 @@ function Routes() {
       (state.settings.theme === "system" && Boolean(window.matchMedia?.("(prefers-color-scheme: dark)").matches));
     root.dataset.theme = dark ? "dark" : "light";
     root.dataset.text = state.settings.textSize;
-  }, [state.settings.theme, state.settings.textSize]);
+    root.dataset.accent = state.settings.accent;
+    root.dataset.motion =
+      state.settings.motion === "reduced" || Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) ? "reduced" : "full";
+  }, [state.settings.theme, state.settings.textSize, state.settings.accent, state.settings.motion]);
+
+  useEffect(() => setAiEnabled(state.settings.ai), [state.settings.ai]);
 
   const daysLeft = course ? Math.round((new Date(`${course.examDate}T00:00:00`).getTime() - today.getTime()) / 86400000) : 0;
   const plan = useMemo(
@@ -143,6 +152,8 @@ function Routes() {
         return parts[1] ? <TopicPage {...props} topicId={parts[1]} /> : <TopicsPage {...props} />;
       case "repeats":
         return <RepeatsPage {...props} />;
+      case "ask":
+        return <AskPage {...props} />;
       case "syllabus":
         return <SyllabusPage {...props} />;
       case "accuracy":

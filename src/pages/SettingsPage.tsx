@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { PageHeader } from "../components/Shell";
 import { download } from "../lib/export";
+import { useAiStatus } from "../lib/ai";
 import { parseBackup, useStore, type Strictness } from "../state/store";
 
 export function SettingsPage() {
@@ -8,6 +9,7 @@ export function SettingsPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState("");
   const s = state.settings;
+  const ai = useAiStatus();
 
   return (
     <div className="settings">
@@ -86,6 +88,30 @@ export function SettingsPage() {
             </div>
           </fieldset>
           <fieldset className="field">
+            <legend className="label">Accent colour</legend>
+            <div className="swatches">
+              {(["amber", "indigo", "teal", "rose"] as const).map((a) => (
+                <button
+                  key={a}
+                  className={`swatch swatch-${a} ${s.accent === a ? "active" : ""}`}
+                  onClick={() => updateSettings({ accent: a })}
+                  aria-label={`${a} accent`}
+                  aria-pressed={s.accent === a}
+                />
+              ))}
+            </div>
+          </fieldset>
+          <fieldset className="field">
+            <legend className="label">Animations</legend>
+            <div className="seg-tabs">
+              {(["full", "reduced"] as const).map((m) => (
+                <button key={m} className={`segbtn ${s.motion === m ? "active" : ""}`} onClick={() => updateSettings({ motion: m })}>
+                  {m === "full" ? "On" : "Reduced"}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset className="field">
             <legend className="label">Text size</legend>
             <div className="seg-tabs">
               {(["normal", "large"] as const).map((t) => (
@@ -96,6 +122,36 @@ export function SettingsPage() {
             </div>
           </fieldset>
         </div>
+      </section>
+
+      <section className="panel-card" id="ai">
+        <h2 className="card-title">On-device AI</h2>
+        <p className="muted">
+          ExamLens uses <strong>all-MiniLM-L6-v2</strong>, a Hugging Face sentence model run by <strong>Transformers.js</strong>, to understand what
+          each question means. It groups questions that ask the same thing in different words, powers “Ask your papers”, and
+          sharpens syllabus matching. It runs inside your browser: your papers are never uploaded. The model (about 23 MB) downloads
+          once from Hugging Face and is then kept by your browser, so it also works offline.
+        </p>
+        <div className="seg-tabs" role="group" aria-label="On-device AI">
+          <button className={`segbtn ${s.ai ? "active" : ""}`} onClick={() => updateSettings({ ai: true })}>
+            On
+          </button>
+          <button className={`segbtn ${!s.ai ? "active" : ""}`} onClick={() => updateSettings({ ai: false })}>
+            Off (keywords only)
+          </button>
+        </div>
+        <p className="small muted ai-state">
+          Status:{" "}
+          {!s.ai
+            ? "off. Keyword matching is used."
+            : ai.state === "ready"
+              ? "ready ✓"
+              : ai.state === "loading"
+                ? `downloading${ai.total ? ` ${Math.round((ai.loaded / ai.total) * 100)}%` : "…"}`
+                : ai.state === "error"
+                  ? ai.message
+                  : "starts when you open a course."}
+        </p>
       </section>
 
       <section className="panel-card">

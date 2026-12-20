@@ -19,3 +19,4 @@ for (const f of readdirSync(core)) {
 if (!existsSync(join(lang, "eng.traineddata.gz"))) throw new Error("English OCR model not found");
 copyFileSync(join(lang, "eng.traineddata.gz"), join(out, "eng.traineddata.gz"));
 console.log("OCR assets copied to public/ocr");
+

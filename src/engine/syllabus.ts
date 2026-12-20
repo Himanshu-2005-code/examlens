@@ -1,4 +1,5 @@
 import { similarityToTopic, type Analysis, type Topic } from "./analyze";
+import { dot } from "./vectors";
 import { features, tokenize } from "./text";
 
 export interface SyllabusUnit {
@@ -45,11 +46,17 @@ export function sharedShare(unit: string, topics: Topic[], generic: Set<string>)
  * match nothing are the ones the papers have never examined: either safe to
  * skim, or overdue, and the student should know which.
  */
-export function mapSyllabus(text: string, analysis: Analysis, minSimilarity = 0.15): SyllabusUnit[] {
+export function mapSyllabus(
+  text: string,
+  analysis: Analysis,
+  minSimilarity = 0.15,
+  unitEmbeddings: Record<string, number[]> | null = null,
+): SyllabusUnit[] {
   const generic = genericTerms(analysis);
   return splitSyllabus(text).map((unit) => {
+    const ue = unitEmbeddings?.[unit] ?? null;
     const ranked = analysis.topics
-      .map((topic) => ({ topic, s: similarityToTopic(unit, topic, analysis.idf, generic) }))
+      .map((topic) => ({ topic, s: similarityToTopic(unit, topic, analysis.idf, generic, ue) }))
       .sort((a, b) => b.s - a.s);
     const best = ranked[0]?.s ?? 0;
     const matched = ranked
@@ -58,7 +65,9 @@ export function mapSyllabus(text: string, analysis: Analysis, minSimilarity = 0.
       .map((r) => r.topic);
     // Most of the unit's own words must appear in the matched topics, so
     // "Distributed databases" does not match on "databases" alone.
-    if (matched.length === 0 || sharedShare(unit, matched, generic) < 0.4) {
+    // With AI, a strong match in meaning stands even when the words differ.
+    const meaning = ue && matched[0]?.semCentroid ? dot(ue, matched[0].semCentroid) : 0;
+    if (matched.length === 0 || (sharedShare(unit, matched, generic) < 0.4 && meaning < SYLLABUS_MEANING)) {
       return { text: unit, topics: [], similarity: best, timesAsked: 0, status: "never" as const };
     }
     return {
@@ -70,3 +79,6 @@ export function mapSyllabus(text: string, analysis: Analysis, minSimilarity = 0.
     };
   });
 }
+
+/** Raw embedding similarity above which a syllabus unit and topic clearly mean the same thing. */
+export const SYLLABUS_MEANING = 0.6;

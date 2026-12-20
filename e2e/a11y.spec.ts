@@ -1,8 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 // Automated accessibility scan (WCAG 2.1 A/AA rules) of every main page.
-const PAGES = ["dashboard", "plan", "practice", "exam", "focus", "topics", "topics/t0", "repeats", "syllabus", "accuracy", "papers", "courses", "settings", "help"];
+const PAGES = ["dashboard", "plan", "practice", "exam", "focus", "topics", "topics/t0", "ask", "repeats", "syllabus", "accuracy", "papers", "courses", "settings", "help"];
 
 test("pages have no serious accessibility problems", async ({ page }) => {
   test.setTimeout(120_000);
@@ -25,8 +25,8 @@ test("pages have no serious accessibility problems", async ({ page }) => {
   }
   // The same check in dark mode.
   await page.goto("/#/settings");
-  await page.getByRole("button", { name: "Dark" }).click();
-  for (const p of ["dashboard", "topics/t0", "exam", "plan", "accuracy"]) {
+  await page.getByRole("button", { name: "Dark", exact: true }).click();
+  for (const p of ["welcome", "dashboard", "topics/t0", "ask", "exam", "plan", "accuracy", "settings"]) {
     await page.goto(`/#/${p}`);
     await page.waitForTimeout(800);
     const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();

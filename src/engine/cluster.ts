@@ -10,7 +10,11 @@ import { cosine, type SparseVector } from "./vectors";
  *
  * Returns clusters as arrays of item indices, largest first.
  */
-export function agglomerate(vectors: SparseVector[], threshold: number): number[][] {
+export function agglomerate(
+  vectors: SparseVector[],
+  threshold: number,
+  similarity: (i: number, j: number) => number = (i, j) => cosine(vectors[i], vectors[j]),
+): number[][] {
   const n = vectors.length;
   if (n === 0) return [];
 
@@ -18,7 +22,7 @@ export function agglomerate(vectors: SparseVector[], threshold: number): number[
   const sim: Float64Array[] = Array.from({ length: n }, () => new Float64Array(n));
   for (let i = 0; i < n; i++) {
     for (let j = i + 1; j < n; j++) {
-      const s = cosine(vectors[i], vectors[j]);
+      const s = similarity(i, j);
       sim[i][j] = s;
       sim[j][i] = s;
     }

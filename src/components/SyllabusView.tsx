@@ -1,6 +1,7 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Analysis } from "../engine/analyze";
-import { mapSyllabus } from "../engine/syllabus";
+import { mapSyllabus, splitSyllabus } from "../engine/syllabus";
+import { embed } from "../lib/ai";
 
 interface Props {
   analysis: Analysis;
@@ -16,7 +17,21 @@ const STATUS = {
 } as const;
 
 export function SyllabusView({ analysis, syllabus, setSyllabus, onOpenTopic }: Props) {
-  const units = useMemo(() => (syllabus.trim() ? mapSyllabus(syllabus, analysis) : []), [syllabus, analysis]);
+  const [unitVecs, setUnitVecs] = useState<{ text: string; v: Record<string, number[]> } | null>(null);
+  useEffect(() => {
+    if (!analysis.semantic || !syllabus.trim()) return;
+    let alive = true;
+    // Wait for typing to pause before asking the AI.
+    const t = setTimeout(() => {
+      void embed(splitSyllabus(syllabus)).then((v) => alive && v && setUnitVecs({ text: syllabus, v }));
+    }, 400);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [syllabus, analysis]);
+  const vecs = analysis.semantic && unitVecs?.text === syllabus ? unitVecs.v : null;
+  const units = useMemo(() => (syllabus.trim() ? mapSyllabus(syllabus, analysis, 0.15, vecs) : []), [syllabus, analysis, vecs]);
   const counts = { hot: 0, asked: 0, never: 0 };
   units.forEach((u) => counts[u.status]++);
 

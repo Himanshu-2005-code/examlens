@@ -4,7 +4,8 @@ import { Link } from "../state/router";
 const STEPS: Array<[string, string]> = [
   ["Read", "PDFs are read in your browser; scans and photos go through on-device OCR. Each paper is split into questions, sub-parts and marks."],
   ["Understand", "Each question becomes a TF-IDF vector of its topic words. Instruction words like “explain” and table names are removed."],
-  ["Group", "Average-linkage clustering on cosine similarity groups questions into topics and spots near-identical repeats."],
+  ["Understand meaning", "An on-device AI model (all-MiniLM-L6-v2 via Hugging Face Transformers.js) turns each question into a meaning vector, so differently worded questions on the same idea are linked."],
+  ["Group", "Average-linkage clustering on a mix of keyword and meaning similarity groups questions into topics and spots near-identical repeats."],
   ["Predict", "A recency-weighted Bayesian estimate, plus cycle detection, gives each topic's chance of appearing next and its expected marks."],
   ["Check", "It hides your latest paper, predicts it from older ones and reports what it got right — real accuracy, not a slogan."],
   ["Plan", "Your days are split by expected marks and your practice ratings, with spaced revision and a mock day."],
@@ -18,18 +19,30 @@ const PAGE_GUIDE: Array<[string, string, string]> = [
   ["/exam", "Mock exam", "A predicted paper in your exam's layout. Sit it with a timer, write answers, mark yourself, and track your scores."],
   ["/focus", "Focus timer", "25-minute focus sessions with breaks, linked to today's plan. It counts your study time."],
   ["/topics", "Topics", "Every topic found in your papers. Each topic has its own page with past questions, your notes and an answer box."],
+  ["/ask", "Ask your papers", "Type a question in your own words. The AI finds every past question that asked the same thing, with year, marks and topic."],
   ["/repeats", "Repeated questions", "Questions asked again in later years. Learn these first."],
   ["/syllabus", "Syllabus check", "Paste your syllabus to see which units are asked a lot and which were never asked."],
   ["/accuracy", "Accuracy check", "Proof of how well ExamLens would have predicted your own past papers."],
   ["/papers", "Past papers", "Add papers, fix a year, or correct a paper's text after a blurry scan."],
   ["/courses", "My courses", "One course per subject, each with its own papers, plan and progress."],
-  ["/settings", "Settings", "Your name, exam date, study hours, dark mode, text size, timer lengths, and backup."],
+  ["/settings", "Settings", "Your name, exam date, study hours, the on-device AI switch, dark mode, accent colour, animations, text size, timer lengths, and backup."],
 ];
 
 const FAQ: Array<[string, React.ReactNode]> = [
   [
+    "What does the AI do, and is it safe?",
+    <>
+      ExamLens runs a small Hugging Face sentence model (all-MiniLM-L6-v2, through Transformers.js) inside your browser. It
+      understands what each question means, so “What makes a bank transfer all-or-nothing?” and “Explain atomicity” are grouped
+      together. It powers better topics, <Link to="/ask">Ask your papers</Link> and the syllabus check. The model (about 23 MB)
+      downloads once from Hugging Face; your papers are never sent anywhere. If it can't load — offline on your first visit, or an
+      old browser — ExamLens uses keyword matching and everything still works. You can switch it off in{" "}
+      <Link to="/settings">Settings</Link>.
+    </>,
+  ],
+  [
     "Are my papers uploaded anywhere?",
-    "No. Everything — reading PDFs, OCR, analysis, your notes and progress — runs and stays in this browser. There is no account and no server. A share link carries the papers inside the link's #fragment, which browsers never send to a server.",
+    "No. Everything — reading PDFs, OCR, the AI model, analysis, your notes and progress — runs and stays in this browser. There is no account and no server. A share link carries the papers inside the link's #fragment, which browsers never send to a server.",
   ],
   [
     "How many papers do I need?",

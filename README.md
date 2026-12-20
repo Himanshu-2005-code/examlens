@@ -83,7 +83,9 @@ flowchart LR
   A[PDF / text] -->|pdf.js, in browser| B[Question splitter]
   B -->|questions + marks + year| C[Normaliser]
   C -->|tokens + bigrams| D[TF-IDF vectors]
-  D --> E[Average-linkage clustering]
+  B -->|question text| M[On-device AI: MiniLM embeddings]
+  D --> E[Average-linkage clustering on hybrid similarity]
+  M --> E
   E --> F[Topics]
   F --> G[Repeat finder]
   F --> H[Recency-weighted predictor]
@@ -94,14 +96,16 @@ flowchart LR
 1. **Read** (`src/lib/pdf.ts`, `src/engine/split.ts`). pdf.js extracts text and rebuilds lines from each text item's position. A line-based parser finds main questions and sub-parts, reads marks off the end, and copies a question's lead-in ("Consider the following schedule…") into its short sub-parts so they keep their topic.
 2. **Normalise** (`src/engine/text.ts`). Lower-casing, a conservative suffix stemmer, and removal of English stopwords *and exam instruction words* ("explain", "compare", "marks"). Inline schemas like `Employee(eid, name, salary)` and FD notation like `AB->C` are stripped, because those names are specific to one question and would pull same-topic questions apart. Adjacent-word bigrams are added so "foreign key" is a feature of its own.
 3. **Vectorise** (`src/engine/vectors.ts`). Sparse TF-IDF with sub-linear term frequency and smoothed IDF. Terms that occur in only one question are damped, since they can't link it to anything else. Vectors are L2-normalised so a dot product is cosine similarity.
-4. **Cluster** (`src/engine/cluster.ts`). Average-linkage agglomerative clustering on cosine similarity, stopping at a threshold (adjustable in the UI as Broad / Balanced / Narrow). Linkage sums are updated incrementally on each merge. A second, stricter pass inside each topic finds repeated questions.
-5. **Predict** (`src/engine/analyze.ts`). For each topic, `P(next) = (Σ wᵧ·appearedᵧ + 1) / (Σ wᵧ + 2)` with `wᵧ = 0.75^(age in papers)`: a Beta(1,1) prior with exponential recency decay, so a topic asked in the last three papers outranks one asked only in the first three. Expected marks = `P(next) × average marks when asked`. Trend compares the newer half of the papers with the older half.
-6. **Plan** (`src/engine/plan.ts`). First passes take 80% of the time, split by the square root of expected marks so small topics still get a slot. The top third of topics get a second revision pass near the end (spaced repetition), and the final day is a mock paper.
-7. **Cycles** (`cycleOf` in `analyze.ts`). If a topic's appearances are a fixed gap of 2+ papers apart and the next paper is on that gap, it is marked due and its probability is raised to at least 0.6.
-8. **Accuracy check** (`src/engine/backtest.ts`). For each of the last two years: run the whole pipeline on earlier papers only, match the hidden paper's questions to the learned topics, and report the share of its marks in the top 30% of topics, the share that k random topics would get on average, and the share on never-seen topics.
-9. **Mock paper** (`src/engine/mockPaper.ts`). Copies the latest paper's slots and fills each with the likeliest unused topic whose usual marks fit.
-10. **Question classification** (`src/engine/classify.ts`). Transparent verb and pattern rules for question type and Bloom's level.
-11. **Syllabus** (`src/engine/syllabus.ts`). Each syllabus line is matched to topics by cosine similarity, ignoring words common to the whole paper (like "database" in a DBMS course). A broad unit can cover several topics. A unit only counts as asked if most of its own words appear in the matched topics.
+4. **Understand meaning, with on-device AI** (`src/lib/ai.worker.ts`, `src/lib/ai.ts`). Hugging Face's [all-MiniLM-L6-v2](https://huggingface.co/Xenova/all-MiniLM-L6-v2) sentence model runs in the browser through **Transformers.js** (ONNX Runtime WebAssembly, bundled with the site; only the 23 MB model weights download once from the Hugging Face Hub and are then cached). Each question becomes a 384-dimension meaning vector. Similarity is a blend: `0.5 × keyword cosine + 0.5 × rescaled meaning cosine` (`hybrid` in `vectors.ts`), so "What makes a bank transfer all-or-nothing?" joins "Explain atomicity". Results appear instantly from keywords, then the AI pass replaces them when ready. If the model can't load, keyword matching stays — nothing breaks. On the sample's 3 held-out years the AI raised marks covered by the top topics from **37% to 45%** and the hit rate from **78% to 89%**, and the gain held across nearby settings (weights 0.35–0.65).
+5. **Cluster** (`src/engine/cluster.ts`). Average-linkage agglomerative clustering on cosine similarity, stopping at a threshold (adjustable in the UI as Broad / Balanced / Narrow). Linkage sums are updated incrementally on each merge. A second, stricter pass inside each topic finds repeated questions.
+6. **Predict** (`src/engine/analyze.ts`). For each topic, `P(next) = (Σ wᵧ·appearedᵧ + 1) / (Σ wᵧ + 2)` with `wᵧ = 0.75^(age in papers)`: a Beta(1,1) prior with exponential recency decay, so a topic asked in the last three papers outranks one asked only in the first three. Expected marks = `P(next) × average marks when asked`. Trend compares the newer half of the papers with the older half.
+7. **Plan** (`src/engine/plan.ts`). First passes take 80% of the time, split by the square root of expected marks so small topics still get a slot. The top third of topics get a second revision pass near the end (spaced repetition), and the final day is a mock paper.
+8. **Cycles** (`cycleOf` in `analyze.ts`). If a topic's appearances are a fixed gap of 2+ papers apart and the next paper is on that gap, it is marked due and its probability is raised to at least 0.6.
+9. **Accuracy check** (`src/engine/backtest.ts`). For each of the last two years: run the whole pipeline on earlier papers only, match the hidden paper's questions to the learned topics, and report the share of its marks in the top 30% of topics, the share that k random topics would get on average, and the share on never-seen topics.
+10. **Mock paper** (`src/engine/mockPaper.ts`). Copies the latest paper's slots and fills each with the likeliest unused topic whose usual marks fit.
+11. **Question classification** (`src/engine/classify.ts`). Transparent verb and pattern rules for question type and Bloom's level.
+12. **Syllabus** (`src/engine/syllabus.ts`). Each syllabus line is matched to topics by cosine similarity, ignoring words common to the whole paper (like "database" in a DBMS course). A broad unit can cover several topics. A unit only counts as asked if most of its own words appear in the matched topics, or, with AI on, its meaning clearly matches (cosine ≥ 0.6).
+13. **Ask your papers** (`src/engine/search.ts`). The student's own question is embedded and ranked against every past question by the same hybrid similarity.
 
 Analysis and the accuracy check run in a **Web Worker**, so the page stays responsive on large question banks. pdf.js and the OCR engine are **lazy-loaded** only when a file needs them; the OCR engine and English model are copied from npm into `public/ocr` at build time (`scripts/copy-ocr.mjs`), so no third-party CDN is involved.
 
@@ -118,8 +122,8 @@ npm run build    # type-check + production build
 
 ## Testing and quality
 
-- **64 unit tests** cover parsing, stemming, TF-IDF, clustering, prediction, cycles, the accuracy check, the mock paper, marking, the planner, calendar export, share links, saving and restoring data, and the focus timer.
-- **19 browser tests** run the real production build in Chrome: every page opens without errors; ratings, notes, plan ticks and settings survive a reload; a course is made from pasted papers; a PDF and a photo are read (the photo by OCR); a paper is corrected and the analysis updates; a mock exam is sat, marked and kept, and an unfinished one survives leaving the page; the focus timer keeps running across pages and logs its minutes; courses are added, renamed, switched and deleted; a share link opens in another browser; a backup is downloaded and restored; back/forward work; and on a phone the menus reach every page with nothing wider than the screen.
+- **70 unit tests** cover semantic search, the hybrid AI similarity (including paraphrases with no shared words),  parsing, stemming, TF-IDF, clustering, prediction, cycles, the accuracy check, the mock paper, marking, the planner, calendar export, share links, saving and restoring data, and the focus timer.
+- **24 browser tests**, plus a **real-model AI test** that loads the actual MiniLM model in Chrome and checks that "how does the database come back after a crash" finds the recovery questions. The browser tests run the real production build in Chrome: every page opens without errors; ratings, notes, plan ticks and settings survive a reload; a course is made from pasted papers; a PDF and a photo are read (the photo by OCR); a paper is corrected and the analysis updates; a mock exam is sat, marked and kept, and an unfinished one survives leaving the page; the focus timer keeps running across pages and logs its minutes; courses are added, renamed, switched and deleted; a share link opens in another browser; a backup is downloaded and restored; back/forward work; on a phone the menus reach every page with nothing wider than the screen; Ask your papers works; the light/dark switch, accent and animation settings persist; and with Hugging Face unreachable the app says so and keeps working.
 - **Accessibility:** an automated axe-core scan (WCAG 2.1 A/AA) of every page, in light and dark mode, must find no serious problems. Keyboard focus is always visible and motion stops for users who ask for reduced motion.
 - **Resilience:** if a browser blocks the analysis worker, the analysis runs on the main thread; if a page crashes, it shows a recovery message instead of a blank screen; corrupt saved data is ignored rather than breaking the app.
 - **CI** runs lint, unit tests, the build and the browser tests on every push.
@@ -154,7 +158,7 @@ src/
 
 ## Tech
 
-React 19, TypeScript, Vite, pdf.js, Tesseract.js (self-hosted), Workbox PWA, lz-string, Vitest, oxlint, GitHub Actions. No backend and no external AI service: the NLP is implemented from scratch in TypeScript.
+React 19, TypeScript, Vite, pdf.js, Tesseract.js (self-hosted), Workbox PWA, lz-string, Vitest, oxlint, GitHub Actions. Hugging Face Transformers.js with all-MiniLM-L6-v2 for on-device AI. No backend and no API key: the keyword NLP is implemented from scratch in TypeScript, and the AI model runs in the browser.
 
 ## Limitations
 
@@ -165,7 +169,7 @@ React 19, TypeScript, Vite, pdf.js, Tesseract.js (self-hosted), Workbox PWA, lz-
 
 ## Next steps
 
-- Optional small on-device sentence-embedding model for heavily paraphrased questions.
+- AI-generated model answers from a small on-device language model, with sources from the student's notes.
 - Spaced-repetition scheduling of practice cards across days.
 - Hindi and other languages for OCR and stopwords.
 

@@ -37,6 +37,12 @@ export default defineConfig({
             handler: "CacheFirst",
             options: { cacheName: "examlens-ocr", cacheableResponse: { statuses: [0, 200] } },
           },
+          {
+            // The on-device AI runtime (~27 MB) is cached the first time AI runs.
+            urlPattern: ({ url }) => url.pathname.startsWith("/assets/") && url.pathname.endsWith(".wasm"),
+            handler: "CacheFirst",
+            options: { cacheName: "examlens-ai", cacheableResponse: { statuses: [0, 200] } },
+          },
         ],
       },
     }),
