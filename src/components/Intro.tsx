@@ -8,13 +8,14 @@ import { useEffect, useState } from "react";
 const INTRO_KEY = "examlens.introAt";
 const INTRO_GAP_MS = 30 * 60 * 1000;
 
-/** Make the opening animation play on the next page load (Settings → Replay). */
+/** Play the opening animation again, ending on the welcome page (Settings → Replay). */
 export function replayIntro() {
   try {
     localStorage.removeItem(INTRO_KEY);
   } catch {
     /* ignore */
   }
+  location.hash = "#/welcome";
   location.reload();
 }
 

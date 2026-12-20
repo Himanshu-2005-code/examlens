@@ -390,4 +390,6 @@ test("the opening animation plays on a new visit, not on every reload, and can b
   await page.goto("/#/settings");
   await page.getByRole("button", { name: /Replay opening animation/ }).click();
   await expect(page.locator(".intro")).toBeAttached();
+  await expect(page).toHaveURL(/#\/welcome/);
+  await expect(page.getByRole("heading", { name: /past papers already know/ })).toBeVisible();
 });
