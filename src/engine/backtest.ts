@@ -28,9 +28,9 @@ export interface BacktestResult {
 /**
  * Honest accuracy: hide a past paper, predict it from the papers before it,
  * and measure what the prediction would actually have got right.
- * Tests up to the last `maxFolds` years, each needing 2+ earlier years.
+ * Tests up to the last `maxFolds` (3) years, each needing 2+ earlier years.
  */
-export function backtest(papers: Paper[], options: AnalyzeOptions = {}, maxFolds = 2): BacktestResult | null {
+export function backtest(papers: Paper[], options: AnalyzeOptions = {}, maxFolds = 3): BacktestResult | null {
   const years = [...new Set(papers.map((p) => p.year))].sort((a, b) => a - b);
   const testYears = years.filter((_, i) => i >= 2).slice(-maxFolds);
   if (testYears.length === 0) return null;

@@ -29,9 +29,10 @@ describe("cycleOf", () => {
 
 describe("backtest", () => {
   const bt = backtest(papers)!;
-  it("tests the last two years using only earlier papers", () => {
-    expect(bt.years.map((y) => y.year)).toEqual([2024, 2025]);
-    expect(bt.years[0].trainedOn).toEqual([2021, 2022, 2023]);
+  it("tests the last three years using only earlier papers", () => {
+    expect(bt.years.map((y) => y.year)).toEqual([2023, 2024, 2025]);
+    expect(bt.years[0].trainedOn).toEqual([2021, 2022]);
+    expect(bt.years[2].trainedOn).toEqual([2021, 2022, 2023, 2024]);
   });
   it("beats picking topics at random on the sample", () => {
     expect(bt.marksCovered).toBeGreaterThan(bt.randomCovered);

@@ -28,3 +28,21 @@ test("on a phone, nothing is wider than the screen", async ({ page }) => {
     expect(overflow, `horizontal overflow on ${path}`).toBeLessThanOrEqual(1);
   }
 });
+
+test("the welcome page never scrolls sideways, on a phone or a narrow laptop window", async ({ page }) => {
+  for (const width of [390, 1237, 1366]) {
+    await page.setViewportSize({ width, height: 860 });
+    await page.goto("/#/welcome");
+    await page.waitForTimeout(1500);
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(over, `overflow at ${width}px`).toBeLessThanOrEqual(0);
+  }
+});
+
+test("in dark device mode the switch offers light mode", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/#/welcome");
+  await expect(page.getByRole("button", { name: "Switch to light mode" })).toBeVisible();
+  await page.getByRole("button", { name: "Switch to light mode" }).click();
+  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe("light");
+});
