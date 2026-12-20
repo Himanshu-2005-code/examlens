@@ -14,6 +14,12 @@ Everything runs in your browser. Papers are never uploaded, there is no account,
 |---|---|---|---|
 | ![Topic page](docs/topic.png) | ![Exam marking](docs/exam-mode.png) | ![Dark mode](docs/dark.png) | ![Phone](docs/mobile.png) |
 
+
+| | |
+|---|---|
+| ![Welcome page with the 3D paper scene](docs/screenshots/0-thumbnail-dark.png) | ![Home: what we found](docs/screenshots/2-dashboard.png) |
+| ![Ask your papers: matching by meaning with on-device AI](docs/screenshots/3-ask-your-papers.png) | ![Accuracy check on your own papers](docs/screenshots/4-accuracy-check.png) |
+
 ## Why
 
 Every student does this by hand before an exam: spread out five years of papers and try to spot the patterns. It takes hours and it's easy to miss things. A question bank of 60–300 questions is small enough to analyse properly, in milliseconds, on the student's own laptop.
