@@ -15,22 +15,25 @@ interface NavItem {
 
 export const NAV: Array<{ group: string; items: NavItem[] }> = [
   {
-    group: "Study",
-    items: [
-      { id: "dashboard", label: "Dashboard", icon: "◎", to: "/dashboard" },
-      { id: "plan", label: "Revision plan", icon: "▦", to: "/plan" },
-      { id: "practice", label: "Practice", icon: "✎", to: "/practice" },
-      { id: "exam", label: "Mock exam", icon: "⏱", to: "/exam" },
-      { id: "focus", label: "Focus timer", icon: "◔", to: "/focus" },
-    ],
+    group: "Start",
+    items: [{ id: "dashboard", label: "Home", icon: "◎", to: "/dashboard" }],
   },
   {
-    group: "Insights",
+    group: "1 · Learn what matters",
     items: [
       { id: "topics", label: "Topics", icon: "≡", to: "/topics" },
       { id: "repeats", label: "Repeated questions", icon: "↻", to: "/repeats" },
       { id: "syllabus", label: "Syllabus check", icon: "☑", to: "/syllabus" },
       { id: "accuracy", label: "Accuracy check", icon: "✓", to: "/accuracy" },
+    ],
+  },
+  {
+    group: "2 · Prepare",
+    items: [
+      { id: "practice", label: "Practice", icon: "✎", to: "/practice" },
+      { id: "exam", label: "Mock exam", icon: "⏱", to: "/exam" },
+      { id: "plan", label: "Revision plan", icon: "▦", to: "/plan" },
+      { id: "focus", label: "Focus timer", icon: "◔", to: "/focus" },
     ],
   },
   {
@@ -42,7 +45,20 @@ export const NAV: Array<{ group: string; items: NavItem[] }> = [
   },
 ];
 
-const MOBILE_TABS = ["dashboard", "plan", "practice", "exam"];
+/** The order a student moves through the app; each page offers the next one. */
+export const JOURNEY: Array<{ id: string; why: string }> = [
+  { id: "dashboard", why: "See every topic and its past questions" },
+  { id: "topics", why: "Learn the questions that keep coming back" },
+  { id: "repeats", why: "Check which syllabus units were never asked" },
+  { id: "syllabus", why: "See how accurate the prediction is" },
+  { id: "accuracy", why: "Now rate how well you know each topic" },
+  { id: "practice", why: "Test yourself on the predicted paper" },
+  { id: "exam", why: "Turn it into a day-by-day plan" },
+  { id: "plan", why: "Start today's first session" },
+  { id: "focus", why: "Back to your home page" },
+];
+
+const MOBILE_TABS = ["dashboard", "topics", "practice", "plan"];
 
 export function Shell({ page, children, minimal }: { page: string; children: ReactNode; minimal?: boolean }) {
   const { state, course, setActive, saveError } = useStore();
@@ -83,7 +99,7 @@ export function Shell({ page, children, minimal }: { page: string; children: Rea
             </span>
             ExamLens
           </Link>
-          <nav className="mini-nav">
+          <nav className="mini-nav" aria-label="Main menu">
             <Link to="/help">Help</Link>
             <Link to="/settings">Settings</Link>
           </nav>
@@ -110,6 +126,11 @@ export function Shell({ page, children, minimal }: { page: string; children: Rea
           ExamLens
         </Link>
 
+        {state.courses.length === 0 && (
+          <Link to="/new" className="btn btn-small btn-primary new-course" onClick={() => setOpen(false)}>
+            + Add your first course
+          </Link>
+        )}
         {state.courses.length > 0 && (
           <div className="course-switch">
             <label className="label" htmlFor="course-select">
@@ -120,7 +141,7 @@ export function Shell({ page, children, minimal }: { page: string; children: Rea
               value={course?.id ?? ""}
               onChange={(e) => {
                 if (e.target.value === "__new") {
-                  navigate("/welcome");
+                  navigate("/new");
                   return;
                 }
                 setActive(e.target.value);
@@ -144,7 +165,7 @@ export function Shell({ page, children, minimal }: { page: string; children: Rea
                 <Link
                   key={item.id}
                   to={item.to}
-                  className={`nav-item ${page === item.id ? "active" : ""} ${!hasPapers && g.group !== "Library" ? "disabled" : ""}`}
+                  className={`nav-item ${page === item.id ? "active" : ""}`}
                   aria-current={page === item.id ? "page" : undefined}
                   onClick={() => setOpen(false)}
                 >
@@ -207,12 +228,12 @@ export function Shell({ page, children, minimal }: { page: string; children: Rea
         )}
         <main className="content">
           <ErrorBoundary key={page}>{children}</ErrorBoundary>
+          {hasPapers && <NextStep page={page} />}
         </main>
         <Footer />
       </div>
 
-      {hasPapers && (
-        <nav className="tabbar" aria-label="Quick menu">
+      <nav className="tabbar" aria-label="Quick menu">
           {MOBILE_TABS.map((id) => {
             const item = allItems.find((i) => i.id === id)!;
             return (
@@ -227,13 +248,30 @@ export function Shell({ page, children, minimal }: { page: string; children: Rea
             More
           </button>
         </nav>
-      )}
       {toast && (
         <div className="toast" role="status">
           {toast}
         </div>
       )}
     </div>
+  );
+}
+
+/** "Next →" at the foot of each page, so the way forward is always clear. */
+function NextStep({ page }: { page: string }) {
+  const i = JOURNEY.findIndex((j) => j.id === page);
+  if (i < 0) return null;
+  const nextId = JOURNEY[(i + 1) % JOURNEY.length].id;
+  const item = NAV.flatMap((g) => g.items).find((x) => x.id === nextId);
+  if (!item) return null;
+  return (
+    <nav className="next-step" aria-label="Next step">
+      <span className="muted small">Next step</span>
+      <Link to={item.to} className="next-link">
+        <span className="next-label">{item.label} →</span>
+        <span className="muted small">{JOURNEY[i].why}</span>
+      </Link>
+    </nav>
   );
 }
 

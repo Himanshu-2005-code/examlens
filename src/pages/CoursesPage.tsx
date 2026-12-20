@@ -12,14 +12,14 @@ export function CoursesPage() {
   return (
     <div>
       <PageHeader title="My courses" lede="Keep a separate analysis, plan and progress for each subject.">
-        <Link to="/welcome" className="btn btn-primary">
+        <Link to="/new" className="btn btn-primary">
           + New course
         </Link>
       </PageHeader>
       {state.courses.length === 0 && (
         <div className="empty-state">
           <p>No courses yet.</p>
-          <Link to="/welcome">Add your first course</Link>
+          <Link to="/new">Add your first course</Link>
         </div>
       )}
       <div className="course-grid">
@@ -56,7 +56,7 @@ export function CoursesPage() {
                   className="btn btn-small btn-primary"
                   onClick={() => {
                     setActive(c.id);
-                    navigate(c.papers.length ? "/dashboard" : "/welcome");
+                    navigate(c.papers.length ? "/dashboard" : "/new");
                   }}
                 >
                   {active ? "Open" : "Switch to this"}

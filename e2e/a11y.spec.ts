@@ -11,7 +11,7 @@ test("pages have no serious accessibility problems", async ({ page }) => {
   const problems: string[] = welcome.violations
     .filter((v) => v.impact === "serious" || v.impact === "critical")
     .map((v) => `welcome: ${v.id} (${v.nodes.length})`);
-  await page.getByRole("button", { name: "Try with sample papers" }).click();
+  await page.getByRole("button", { name: "Try the demo in one click" }).click();
   await expect(page.getByRole("heading", { name: "Must-do topics" })).toBeVisible();
   for (const p of PAGES) {
     await page.goto(`/#/${p}`);

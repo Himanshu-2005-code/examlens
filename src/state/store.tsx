@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Confidence } from "../engine/plan";
 import type { Paper } from "../engine/split";
 
@@ -144,13 +144,17 @@ export function StoreProvider({ children, initial }: { children: ReactNode; init
   const [state, setState] = useState<State>(() => initial ?? loadState());
   const [saveError, setSaveError] = useState("");
   const [savedAt, setSavedAt] = useState(0);
+  const firstWrite = useRef(true);
 
   useEffect(() => {
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
+      // The first write is just the loaded state, not a change by the user.
+      const quiet = firstWrite.current;
+      firstWrite.current = false;
       queueMicrotask(() => {
         setSaveError("");
-        setSavedAt(Date.now());
+        if (!quiet) setSavedAt(Date.now());
       });
     } catch {
       queueMicrotask(() =>

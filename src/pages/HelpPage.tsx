@@ -11,7 +11,8 @@ const STEPS: Array<[string, string]> = [
 ];
 
 const PAGE_GUIDE: Array<[string, string, string]> = [
-  ["/dashboard", "Dashboard", "Your home page. It shows today's study sessions, your progress (sessions done, topics practised, last mock score, study time), the must-do topics and the heat map — what to do right now, on one screen."],
+  ["/new", "Set up a course", "Three quick steps: name and exam date, past papers, and (optional) syllabus."],
+  ["/dashboard", "Home", "Your home page. It shows your next step, today's study sessions, your progress (sessions done, topics practised, last mock score, study time), the must-do topics and the heat map — what to do right now, on one screen."],
   ["/plan", "Revision plan", "A day-by-day plan to your exam date. Tick sessions off; add the plan to your calendar."],
   ["/practice", "Practice", "Flashcards of the likeliest questions. Rate each one; weak topics get more time in your plan."],
   ["/exam", "Mock exam", "A predicted paper in your exam's layout. Sit it with a timer, write answers, mark yourself, and track your scores."],
@@ -76,10 +77,10 @@ export function HelpPage() {
         <h2 className="card-title">Get started in 4 steps</h2>
         <ol className="steps">
           <li>
-            <strong>Add papers.</strong> Go to <Link to="/welcome">New course</Link> and drop in your past papers.
+            <strong>Set up a course.</strong> Go to <Link to="/new">Set up a course</Link>: name, exam date, past papers.
           </li>
           <li>
-            <strong>Read the dashboard.</strong> Start with the must-do topics and repeated questions.
+            <strong>Follow “Your next step” on Home.</strong> It always shows the most useful thing to do now. Every page also has a “Next step” link at the bottom.
           </li>
           <li>
             <strong>Practise.</strong> Rate topics in <Link to="/practice">Practice</Link>, write answers on topic pages, and sit a{" "}

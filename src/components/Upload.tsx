@@ -11,13 +11,15 @@ interface Props {
   analyzeLabel?: string;
   /** Show an Edit link per paper (Papers page). */
   editable?: boolean;
+  /** Hide the sample offer and the analyse button (the set-up wizard has its own). */
+  hideActions?: boolean;
 }
 
 const thisYear = new Date().getFullYear();
 let counter = 0;
 const newId = () => `paper-${Date.now().toString(36)}-${counter++}`;
 
-export function Upload({ papers, setPapers, onSample, onAnalyze, busy, analyzeLabel = "Analyse papers →", editable }: Props) {
+export function Upload({ papers, setPapers, onSample, onAnalyze, busy, analyzeLabel = "Analyse papers →", editable, hideActions }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [paste, setPaste] = useState("");
@@ -142,7 +144,9 @@ export function Upload({ papers, setPapers, onSample, onAnalyze, busy, analyzeLa
         </ul>
       )}
 
-      {papers.length === 0 && editable ? (
+      {papers.length === 0 && (editable || hideActions) ? (
+        editable ? <p className="muted">No papers in this course yet. Add some above.</p> : null
+      ) : papers.length === 0 && editable ? (
         <p className="muted">No papers in this course yet. Add some above.</p>
       ) : papers.length === 0 ? (
         <div className="sample-cta">
@@ -194,7 +198,7 @@ export function Upload({ papers, setPapers, onSample, onAnalyze, busy, analyzeLa
                 ))}
             </tbody>
           </table>
-          <div className="analyze-row">
+          {!hideActions && <div className="analyze-row">
             <p className="muted">
               {distinctYears < 2
                 ? "Add papers from at least two different years to spot repeats and trends."
@@ -203,7 +207,7 @@ export function Upload({ papers, setPapers, onSample, onAnalyze, busy, analyzeLa
             <button className="btn btn-primary" onClick={onAnalyze} disabled={busy || papers.length === 0}>
               {busy ? "Analysing…" : analyzeLabel}
             </button>
-          </div>
+          </div>}
         </>
       )}
     </section>

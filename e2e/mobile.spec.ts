@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("on a phone, the tab bar and menu reach every page", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Try with sample papers" }).click();
+  await page.getByRole("button", { name: "Try the demo in one click" }).click();
   await expect(page.getByRole("heading", { name: "Must-do topics" })).toBeVisible();
 
   const tabbar = page.getByRole("navigation", { name: "Quick menu" });
@@ -19,7 +19,7 @@ test("on a phone, the tab bar and menu reach every page", async ({ page }) => {
 
 test("on a phone, nothing is wider than the screen", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Try with sample papers" }).click();
+  await page.getByRole("button", { name: "Try the demo in one click" }).click();
   await expect(page.getByRole("heading", { name: "Must-do topics" })).toBeVisible();
   for (const path of ["/#/dashboard", "/#/plan", "/#/exam", "/#/topics/t0", "/#/focus", "/#/settings"]) {
     await page.goto(path);

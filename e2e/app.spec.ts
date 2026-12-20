@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 const fixture = (name: string) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
 
 const PAGES = [
-  ["Dashboard", "Good"],
+  ["Home", "Good"],
   ["Revision plan", "Revision plan"],
   ["Practice", "Practice"],
   ["Mock exam", "Mock exam"],
@@ -31,7 +31,7 @@ function watchErrors(page: Page): string[] {
 
 async function loadSample(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: "Try with sample papers" }).click();
+  await page.getByRole("button", { name: "Try the demo in one click" }).click();
   await expect(page.getByRole("heading", { name: "Must-do topics" })).toBeVisible();
 }
 
@@ -91,8 +91,9 @@ test("ratings, notes, plan ticks and settings survive a reload", async ({ page }
 
 test("a course can be made from pasted papers", async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto("/");
-  await page.getByLabel("1. Name the course").fill("Operating Systems");
+  await page.goto("/#/new");
+  await page.getByLabel("Course name", { exact: true }).fill("Operating Systems");
+  await page.getByRole("button", { name: "Next: add papers →" }).click();
   const papers: Array<[string, string]> = [
     ["2023", "Q1. (a) Explain paging with a diagram. [5]\n(b) Compare paging and segmentation. [3]\nQ2. Explain the banker's algorithm for deadlock avoidance. [8]"],
     ["2024", "Q1. Explain paging and the role of the TLB. [6]\nQ2. Explain deadlock avoidance using the banker's algorithm. [8]\nQ3. Compare FCFS and round robin scheduling. [4]"],
@@ -104,7 +105,9 @@ test("a course can be made from pasted papers", async ({ page }) => {
     await page.getByRole("button", { name: "Add paper" }).click();
   }
   await expect(page.locator(".paper-table tbody tr")).toHaveCount(3);
-  await page.getByRole("button", { name: /Create course and analyse/ }).click();
+  await page.getByRole("button", { name: "Next: syllabus →" }).click();
+  await page.getByRole("button", { name: "Skip and see results →" }).click();
+  await expect(page.getByRole("region", { name: "Here's what we found" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Must-do topics" })).toBeVisible();
   await expect(page.locator(".topbar")).toContainText("Operating Systems");
   await page.goto("/#/repeats");
@@ -114,7 +117,9 @@ test("a course can be made from pasted papers", async ({ page }) => {
 
 test("PDF and photo uploads are read, the photo by OCR", async ({ page }) => {
   test.setTimeout(180_000);
-  await page.goto("/");
+  await page.goto("/#/new");
+  await page.getByLabel("Course name", { exact: true }).fill("DBMS");
+  await page.getByRole("button", { name: "Next: add papers →" }).click();
   await page.locator("input[type=file]").setInputFiles([fixture("dbms-2021.pdf"), fixture("scan-2023.png")]);
   await expect(page.locator(".paper-table tbody tr")).toHaveCount(2, { timeout: 150_000 });
   const counts = await page.locator(".paper-table tbody tr td:nth-child(3)").allInnerTexts();
@@ -181,12 +186,14 @@ test("focus timer logs a completed session and keeps running across pages", asyn
 
 test("courses can be added, renamed, switched and deleted", async ({ page }) => {
   await loadSample(page);
-  await page.goto("/#/welcome");
-  await page.getByLabel("1. Name the course").fill("Networks");
+  await page.goto("/#/new");
+  await page.getByLabel("Course name", { exact: true }).fill("Networks");
+  await page.getByRole("button", { name: "Next: add papers →" }).click();
   await page.getByLabel("Or paste one paper's text").fill("Q1. Explain TCP congestion control. [5]\nQ2. Explain the OSI model. [5]");
   await page.getByLabel("Year of pasted paper", { exact: true }).fill("2024");
   await page.getByRole("button", { name: "Add paper" }).click();
-  await page.getByRole("button", { name: /Create course and analyse/ }).click();
+  await page.getByRole("button", { name: "Next: syllabus →" }).click();
+  await page.getByRole("button", { name: "Skip and see results →" }).click();
   await expect(page.locator(".topbar")).toContainText("Networks");
 
   await page.goto("/#/courses");
@@ -259,19 +266,21 @@ test("an unknown topic or paper shows a friendly message", async ({ page }) => {
   await expect(page.getByText(/isn't in this course/)).toBeVisible();
 });
 
-test("the getting-started checklist tracks progress and can be hidden", async ({ page }) => {
+test("the next-step card tracks progress and can be hidden", async ({ page }) => {
   await loadSample(page);
-  const guide = page.getByRole("region", { name: "Getting started" });
+  const guide = page.getByRole("region", { name: "Your next step" });
+  await expect(guide).toContainText("Study the top topic");
   // The sample comes with a syllabus, so one step starts done.
   await expect(guide).toContainText("1 of 5 done");
   await page.goto("/#/topics/t0");
   await page.getByLabel("My notes").fill("x");
   await page.goto("/#/dashboard");
   await expect(guide).toContainText("2 of 5 done");
+  await expect(guide).toContainText("Rate 5 likely topics");
   await guide.getByRole("button", { name: "Hide" }).click();
   await expect(guide).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole("region", { name: "Getting started" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Your next step" })).toHaveCount(0);
 });
 
 test("a name in Settings personalises the greeting and the Saved sign appears", async ({ page }) => {
@@ -285,4 +294,31 @@ test("a name in Settings personalises the greeting and the Saved sign appears", 
   await page.goto("/#/help");
   await expect(page.getByRole("heading", { name: "How your work is saved" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "What each page is for" })).toBeVisible();
+});
+
+test("a brand-new user can reach every page and is told what to do first", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Set up my course →" })).toBeVisible();
+  const menu = page.getByRole("complementary", { name: "Main menu" });
+  await menu.getByRole("link", { name: "Home", exact: true }).click();
+  await expect(page.getByText(/haven't added any past papers yet/)).toBeVisible();
+  await menu.getByRole("link", { name: "Mock exam", exact: true }).click();
+  await expect(page.locator("h1")).toHaveText("Mock exam");
+  await page.getByRole("button", { name: "Try with sample papers" }).click();
+  await expect(page.locator(".seg-tabs")).toBeVisible();
+  await page.goto("/#/welcome");
+  await expect(page.getByText("Continue where you left off")).toBeVisible();
+  await page.getByRole("link", { name: /Repeated questions →/ }).click();
+  await expect(page.locator("h1")).toHaveText("Repeated questions");
+  expect(errors).toEqual([]);
+});
+
+test("each page offers a next step, and the journey goes round", async ({ page }) => {
+  await loadSample(page);
+  const order = ["Topics", "Repeated questions", "Syllabus check", "Accuracy check", "Practice", "Mock exam", "Revision plan", "Focus timer", "Good"];
+  for (const heading of order) {
+    await page.getByRole("navigation", { name: "Next step" }).getByRole("link").click();
+    await expect(page.locator("h1").first()).toContainText(heading);
+  }
 });

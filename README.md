@@ -18,6 +18,13 @@ Everything runs in your browser. Papers are never uploaded, there is no account,
 
 Every student does this by hand before an exam: spread out five years of papers and try to spot the patterns. It takes hours and it's easy to miss things. A question bank of 60–300 questions is small enough to analyse properly, in milliseconds, on the student's own laptop.
 
+## How a student moves through it
+
+1. **Welcome** → "Set up my course" (or "Try the demo in one click").
+2. **Set up a course** — three steps: course and exam date → past papers → syllabus (optional).
+3. **Home** opens with "Here's what we found" (topics, likeliest topics, repeats, measured accuracy) and a **Your next step** card that always shows the single most useful action.
+4. The menu follows the journey: **1 · Learn what matters** (Topics, Repeated questions, Syllabus check, Accuracy check) → **2 · Prepare** (Practice, Mock exam, Revision plan, Focus timer) → **Library** (Past papers, My courses). Every page ends with a **Next step** link to the following one.
+
 ## What it does
 
 | Feature | What you get |

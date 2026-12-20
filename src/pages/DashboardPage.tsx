@@ -1,15 +1,17 @@
 import { useState } from "react";
 import type { PageProps } from "../App";
 import { Gate } from "../components/Gate";
+import { Findings } from "../components/Findings";
 import { Guide } from "../components/Guide";
 import { Overview } from "../components/Overview";
 import { PageHeader } from "../components/Shell";
 import { isoDate, sessionKey, useStore } from "../state/store";
-import { Link, navigate } from "../state/router";
+import { Link, navigate, useRoute } from "../state/router";
 
 export function DashboardPage({ course, result, plan, daysLeft }: PageProps) {
   const { state, updateCourse } = useStore();
   const [now] = useState(() => new Date());
+  const { query } = useRoute();
   const today = plan[0];
   const doneSet = new Set(course.done);
   const totalSessions = plan.reduce((s, d) => s + d.items.length, 0);
@@ -41,6 +43,7 @@ export function DashboardPage({ course, result, plan, daysLeft }: PageProps) {
             }
           />
 
+          {query.get("welcome") && <Findings analysis={analysis} backtest={result.backtest} />}
           <Guide course={course} />
 
           <div className="dash-grid">

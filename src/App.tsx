@@ -15,8 +15,11 @@ import { SettingsPage } from "./pages/SettingsPage";
 import { SyllabusPage } from "./pages/SyllabusPage";
 import { TopicPage } from "./pages/TopicPage";
 import { TopicsPage } from "./pages/TopicsPage";
+import { SetupPage } from "./pages/SetupPage";
 import { WelcomePage } from "./pages/WelcomePage";
 import { FocusTicker } from "./components/FocusTicker";
+import { NoPapers } from "./components/NoPapers";
+import { NAV } from "./components/Shell";
 import { Shell } from "./components/Shell";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { blankCourse, StoreProvider, useStore, type Course } from "./state/store";
@@ -90,27 +93,37 @@ function Routes() {
   const page = parts[0] ?? "";
   const noPapers = !course || course.papers.length === 0;
 
+  // Brand-new visitors see the landing page; once they have a course, the full app.
   if (page === "welcome" || (page === "" && noPapers)) {
     return (
-      <Shell page="welcome" minimal={state.courses.length === 0}>
+      <Shell page="welcome">
         <WelcomePage />
       </Shell>
     );
   }
+  if (page === "new") return <Shell page="new"><SetupPage /></Shell>;
   if (page === "courses") return <Shell page="courses"><CoursesPage /></Shell>;
   if (page === "settings") return <Shell page="settings"><SettingsPage /></Shell>;
   if (page === "help") return <Shell page="help"><HelpPage /></Shell>;
-  if (page === "papers" && course) {
+  if (page === "papers") {
     return (
       <Shell page="papers">
-        {parts[1] ? <PaperEditPage course={course} paperId={parts[1]} /> : <PapersPage course={course} />}
+        {!course ? (
+          <WelcomePage />
+        ) : parts[1] ? (
+          <PaperEditPage course={course} paperId={parts[1]} />
+        ) : (
+          <PapersPage course={course} />
+        )}
       </Shell>
     );
   }
+  // Every study page stays reachable; without papers it explains what to do first.
   if (!course || noPapers) {
+    const item = NAV.flatMap((g) => g.items).find((i) => i.id === (page || "dashboard"));
     return (
-      <Shell page="welcome" minimal={state.courses.length === 0}>
-        <WelcomePage />
+      <Shell page={page || "dashboard"}>
+        <NoPapers title={item?.label ?? "Dashboard"} />
       </Shell>
     );
   }
