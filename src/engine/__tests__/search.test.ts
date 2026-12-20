@@ -15,6 +15,18 @@ describe("search", () => {
     expect(hits.length).toBe(2);
     expect(hits.every((h) => /ACID/.test(h.question.text))).toBe(true);
     expect(hits[0].topic).not.toBeNull();
+    expect(hits[0].match).toBe("best");
+  });
+
+  it("adds the rest of the matched topic, marked as same topic", () => {
+    const a = analyze(papers);
+    const emb: Record<string, number[]> = {};
+    for (const q of a.questions) emb[q.text] = /ACID/.test(q.text) ? [1, 0] : [0, 1];
+    // Only the 2023 wording is close to the query; its 2022 twin comes in through the topic.
+    emb[a.questions.find((q) => q.year === 2022 && /ACID/.test(q.text))!.text] = [0.3, 0.95];
+    const hits = searchQuestions("all or nothing money transfer", a, [1, 0], emb);
+    expect(hits.filter((h) => h.match !== "topic").every((h) => /ACID/.test(h.question.text))).toBe(true);
+    expect(hits.some((h) => h.match === "topic" && /ACID/.test(h.question.text))).toBe(true);
   });
 
   it("returns nothing for an empty query", () => {

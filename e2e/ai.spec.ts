@@ -19,5 +19,17 @@ test("the AI model loads, refines topics and answers questions by meaning", asyn
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   const first = page.locator(".ask-hit").first();
   await expect(first).toContainText(/recovery|ARIES|checkpoint/i, { timeout: 30_000 });
+  // All three recovery questions, from three different years.
+  await expect(page.locator(".ask-hit").filter({ hasText: /recovery|ARIES/i })).toHaveCount(3);
+
+  for (const [chip, expected] of [
+    ["Compare B+ tree and hash indexing", /B\+ tree|hash/i],
+    ["A money transfer that must be all or nothing", /ACID/],
+  ] as const) {
+    await page.getByRole("button", { name: chip }).click();
+    await expect(page.locator(".ask-hit").first()).toContainText(expected);
+    const texts = await page.locator(".ask-hit p").allInnerTexts();
+    console.log(chip, "→", texts.length, texts.map((t) => t.slice(0, 50)));
+  }
   expect(errors).toEqual([]);
 });

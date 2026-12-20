@@ -2747,3 +2747,4 @@ kbd {
 /* The 3D scene's tilt and floating chips must never make the page scroll sideways. */
 .welcome { overflow-x: clip; }
 .fc-4 { right: 0; }
+.match-topic { color: var(--ink-3); font-weight: 500; }

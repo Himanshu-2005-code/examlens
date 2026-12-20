@@ -7,7 +7,7 @@ import { searchQuestions } from "../engine/search";
 import { embed, useAiStatus } from "../lib/ai";
 import { Link, useRoute } from "../state/router";
 
-const EXAMPLES = ["How do I stop two transactions clashing?", "Making tables less repetitive", "Recovering after a crash", "Fast lookups on a column"];
+const EXAMPLES = ["How does the database come back after a crash?", "A money transfer that must be all or nothing", "Compare B+ tree and hash indexing"];
 
 export function AskPage({ result }: PageProps) {
   return <Gate result={result}>{(analysis) => <Ask analysis={analysis} />}</Gate>;
@@ -105,8 +105,8 @@ function Ask({ analysis }: { analysis: Analysis }) {
                     <div className="ask-meta">
                       <span className="badge">{h.question.year}</span>
                       {h.question.marks !== null && <span className="badge">{h.question.marks} marks</span>}
-                      <span className="match" title="How closely this matches your question">
-                        {Math.round(Math.min(1, h.score / 0.6) * 100)}% match
+                      <span className={`match match-${h.match}`}>
+                        {h.match === "best" ? "Best match" : h.match === "close" ? "Close match" : "Same topic"}
                       </span>
                     </div>
                     <p>{h.question.text}</p>
