@@ -1,14 +1,75 @@
+import { useMemo } from "react";
 import type { Analysis, Topic } from "../engine/analyze";
+import { BLOOM_ORDER, TYPE_ORDER, bloomLevel, mixOf, questionType } from "../engine/classify";
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-export function TrendBadge({ trend }: { trend: Topic["trend"] }) {
-  const text = { rising: "↑ rising", fading: "↓ fading", steady: "steady", new: "new" }[trend];
-  return <span className={`badge badge-${trend}`}>{text}</span>;
+export function TrendBadge({ topic }: { topic: Topic }) {
+  if (topic.due) {
+    return (
+      <span className="badge badge-due" title={`Asked every ${topic.cycle} papers, and the next paper is on that cycle`}>
+        ⟳ due
+      </span>
+    );
+  }
+  const text = { rising: "↑ rising", fading: "↓ fading", steady: "steady", new: "new" }[topic.trend];
+  return <span className={`badge badge-${topic.trend}`}>{text}</span>;
+}
+
+const TYPE_LABEL = { theory: "Theory", numerical: "Numerical", code: "Code / query", diagram: "Diagram" };
+const BLOOM_LABEL = {
+  remember: "Remember",
+  understand: "Understand",
+  apply: "Apply",
+  analyze: "Analyse",
+  evaluate: "Evaluate",
+  create: "Create",
+};
+
+function StackBar<K extends string>({
+  parts,
+  labels,
+  title,
+}: {
+  parts: Record<K, number>;
+  labels: Record<K, string>;
+  title: string;
+}) {
+  const keys = Object.keys(parts) as K[];
+  const total = keys.reduce((s, k) => s + parts[k], 0) || 1;
+  return (
+    <div className="stackbar">
+      <p className="label">{title}</p>
+      <div className="stack" role="img" aria-label={keys.map((k) => `${labels[k]} ${pct(parts[k] / total)}`).join(", ")}>
+        {keys.map((k, i) =>
+          parts[k] ? (
+            <span key={k} className={`seg seg-${i}`} style={{ width: pct(parts[k] / total) }} title={`${labels[k]}: ${pct(parts[k] / total)}`} />
+          ) : null,
+        )}
+      </div>
+      <ul className="legend">
+        {keys.map((k, i) =>
+          parts[k] ? (
+            <li key={k}>
+              <span className={`swatch seg-${i}`} />
+              {labels[k]} <strong>{pct(parts[k] / total)}</strong>
+            </li>
+          ) : null,
+        )}
+      </ul>
+    </div>
+  );
 }
 
 export function Overview({ analysis, onOpenTopic }: { analysis: Analysis; onOpenTopic: (id: string) => void }) {
   const top = analysis.topics.slice(0, 6);
+  const due = analysis.topics.filter((t) => t.due);
+  const typeMix = useMemo(() => mixOf(analysis.questions, TYPE_ORDER, questionType), [analysis]);
+  const bloomMix = useMemo(() => mixOf(analysis.questions, BLOOM_ORDER, bloomLevel), [analysis]);
+  const useMarks = analysis.marksCoverage > 0.5;
+  const totalExpected = analysis.topics.reduce((s, t) => s + t.expectedMarks, 0) || 1;
+  const weightTop = analysis.topics.slice(0, 8);
+  const weightRest = 1 - weightTop.reduce((s, t) => s + t.expectedMarks, 0) / totalExpected;
   const shown = analysis.topics.slice(0, 14);
   const maxMarks = Math.max(1, ...shown.flatMap((t) => Object.values(t.marksByYear)));
   const repeatedQuestions = analysis.repeats.reduce((s, r) => s + r.occurrences.length, 0);
@@ -48,11 +109,58 @@ export function Overview({ analysis, onOpenTopic }: { analysis: Analysis; onOpen
                 </span>
                 <span className="prob-num">{pct(t.probability)}</span>
               </span>
-              <TrendBadge trend={t.trend} />
+              <TrendBadge topic={t} />
             </button>
           </li>
         ))}
       </ol>
+
+      {due.length > 0 && (
+        <div className="insight insight-due">
+          <strong>Due this time:</strong> {due.map((t) => `${t.label} (every ${t.cycle} papers)`).join(", ")}. These
+          topics come back on a regular cycle, and your next paper is on it.
+        </div>
+      )}
+
+      <div className="two-col">
+        <div>
+          <h2 className="section-title">Expected marks share</h2>
+          <ul className="weight-list">
+            {weightTop.map((t) => (
+              <li key={t.id}>
+                <button className="weight-row" onClick={() => onOpenTopic(t.id)}>
+                  <span className="weight-name">{t.label}</span>
+                  <span className="weight-bar" aria-hidden>
+                    <span style={{ width: pct(t.expectedMarks / totalExpected / (weightTop[0].expectedMarks / totalExpected)) }} />
+                  </span>
+                  <span className="prob-num">{pct(t.expectedMarks / totalExpected)}</span>
+                </button>
+              </li>
+            ))}
+            {weightRest > 0.005 && (
+              <li className="weight-row weight-rest">
+                <span className="weight-name muted">{analysis.topics.length - weightTop.length} other topics</span>
+                <span />
+                <span className="prob-num">{pct(weightRest)}</span>
+              </li>
+            )}
+          </ul>
+        </div>
+        <div>
+          <h2 className="section-title">What the paper asks for</h2>
+          <StackBar
+            title={`Question types, by ${useMarks ? "marks" : "count"}`}
+            parts={useMarks ? typeMix.marks : typeMix.counts}
+            labels={TYPE_LABEL}
+          />
+          <StackBar
+            title={`Thinking level (Bloom's taxonomy), by ${useMarks ? "marks" : "count"}`}
+            parts={useMarks ? bloomMix.marks : bloomMix.counts}
+            labels={BLOOM_LABEL}
+          />
+          <p className="muted small">Practise in the same mix: if a third of the marks are numericals, so is a third of your revision.</p>
+        </div>
+      </div>
 
       <h2 className="section-title">Topic × year heat map</h2>
       <p className="muted small">Darker cells mean more marks on that topic in that year's paper. Click a row to see its questions.</p>

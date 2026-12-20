@@ -35,6 +35,10 @@ export interface Topic {
   /** probability × average marks when it appears. */
   expectedMarks: number;
   trend: "rising" | "steady" | "fading" | "new";
+  /** Asked at a regular gap of 2+ papers, and the next paper is on that cycle. */
+  due: boolean;
+  /** The regular gap, in papers, if there is one. */
+  cycle: number | null;
   repeats: RepeatGroup[];
   centroid: SparseVector;
 }
@@ -136,6 +140,19 @@ function trendOf(appeared: boolean[]): Topic["trend"] {
   return "steady";
 }
 
+/**
+ * Detect topics asked at a fixed gap of 2+ papers (e.g. every other year)
+ * and whether the next paper falls on that cycle.
+ */
+export function cycleOf(appeared: boolean[]): { due: boolean; cycle: number | null } {
+  const idx = appeared.flatMap((a, i) => (a ? [i] : []));
+  if (idx.length < 2) return { due: false, cycle: null };
+  const gaps = idx.slice(1).map((v, i) => v - idx[i]);
+  const g = gaps[0];
+  if (g < 2 || gaps.some((x) => x !== g)) return { due: false, cycle: null };
+  return { due: appeared.length - idx[idx.length - 1] === g, cycle: g };
+}
+
 function findRepeats(qs: Question[], vecs: SparseVector[], threshold: number): RepeatGroup[] {
   const groups = agglomerate(vecs, threshold);
   const out: RepeatGroup[] = [];
@@ -197,7 +214,9 @@ export function analyze(papers: Paper[], options: AnalyzeOptions = {}): Analysis
     const topicYears = years.filter((_, i) => appeared[i]);
     const totalMarks = Object.values(marksByYear).reduce((a, b) => a + b, 0);
     const avgWhenPresent = topicYears.length ? totalMarks / topicYears.length : 0;
-    const probability = recencyProbability(appeared, opts.decay);
+    const { due, cycle } = cycleOf(appeared);
+    // A topic on a regular cycle is likelier than recency alone suggests.
+    const probability = due ? Math.max(recencyProbability(appeared, opts.decay), 0.6) : recencyProbability(appeared, opts.decay);
 
     return {
       id: `t${k}`,
@@ -211,6 +230,8 @@ export function analyze(papers: Paper[], options: AnalyzeOptions = {}): Analysis
       probability,
       expectedMarks: probability * avgWhenPresent,
       trend: trendOf(appeared),
+      due,
+      cycle,
       repeats: findRepeats(qs, vecs, opts.repeatThreshold),
       centroid: center,
     };

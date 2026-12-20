@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import { AccuracyView } from "./components/AccuracyView";
+import { MockPaperView } from "./components/MockPaperView";
 import { Overview } from "./components/Overview";
+import { PracticeView } from "./components/PracticeView";
 import { PlanView } from "./components/PlanView";
 import { RepeatsView } from "./components/RepeatsView";
 import { SyllabusView } from "./components/SyllabusView";
@@ -7,18 +10,23 @@ import { TopicsView } from "./components/TopicsView";
 import { Upload } from "./components/Upload";
 import { SAMPLE_COURSE, SAMPLE_PAPERS, SAMPLE_SYLLABUS } from "./data/samples";
 import type { Analysis } from "./engine/analyze";
-import { buildPlan } from "./engine/plan";
+import type { BacktestResult } from "./engine/backtest";
+import { buildPlan, type Confidence } from "./engine/plan";
 import { detectYear, type Paper } from "./engine/split";
-import { download, toMarkdown } from "./lib/export";
+import { download, toIcs, toMarkdown } from "./lib/export";
+import { readShared, shareUrl } from "./lib/share";
 import { runAnalysis } from "./lib/runAnalysis";
 
-type Tab = "overview" | "topics" | "repeats" | "syllabus" | "plan";
+type Tab = "overview" | "topics" | "repeats" | "mock" | "practice" | "plan" | "syllabus" | "accuracy";
 const TABS: Array<[Tab, string]> = [
   ["overview", "Overview"],
   ["topics", "Topics"],
-  ["repeats", "Repeated questions"],
-  ["syllabus", "Syllabus check"],
+  ["repeats", "Repeats"],
+  ["mock", "Mock paper"],
+  ["practice", "Practice"],
   ["plan", "Revision plan"],
+  ["syllabus", "Syllabus"],
+  ["accuracy", "Accuracy"],
 ];
 
 const STRICTNESS: Record<string, number> = { loose: 0.12, balanced: 0.18, strict: 0.26 };
@@ -44,9 +52,13 @@ function save(key: string, value: unknown) {
   }
 }
 
+// A shared link carries its papers in the URL fragment.
+const SHARED = typeof location !== "undefined" ? readShared(location.hash) : null;
+const SHARED_PAPERS: Paper[] = SHARED ? SHARED.papers.map((p, i) => ({ ...p, id: `shared-${i}` })) : [];
+
 export default function App() {
-  const [papers, setPapers] = useState<Paper[]>(() => load("examlens.papers", []));
-  const [course, setCourse] = useState<string>(() => load("examlens.course", ""));
+  const [papers, setPapers] = useState<Paper[]>(() => SHARED ? SHARED_PAPERS : load("examlens.papers", []));
+  const [course, setCourse] = useState<string>(() => SHARED?.course ?? load("examlens.course", ""));
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [ms, setMs] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -54,12 +66,15 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("overview");
   const [openTopic, setOpenTopic] = useState<string | null>(null);
   const [strictness, setStrictness] = useState<keyof typeof STRICTNESS>("balanced");
-  const [syllabus, setSyllabus] = useState<string>(() => load("examlens.syllabus", ""));
+  const [syllabus, setSyllabus] = useState<string>(() => SHARED?.syllabus ?? load("examlens.syllabus", ""));
   const [examDate, setExamDate] = useState<string>(() =>
     load("examlens.examDate", isoDate(new Date(Date.now() + 10 * 86400000))),
   );
   const [hoursPerDay, setHoursPerDay] = useState<number>(() => load("examlens.hours", 4));
   const [done, setDone] = useState<Set<string>>(() => new Set(load<string[]>("examlens.done", [])));
+  const [confidence, setConfidenceMap] = useState<Record<string, Confidence>>(() => load("examlens.confidence", {}));
+  const [accuracy, setAccuracy] = useState<BacktestResult | null>(null);
+  const [toast, setToast] = useState("");
 
   useEffect(() => save("examlens.papers", papers), [papers]);
   useEffect(() => save("examlens.course", course), [course]);
@@ -67,6 +82,39 @@ export default function App() {
   useEffect(() => save("examlens.examDate", examDate), [examDate]);
   useEffect(() => save("examlens.hours", hoursPerDay), [hoursPerDay]);
   useEffect(() => save("examlens.done", [...done]), [done]);
+  useEffect(() => save("examlens.confidence", confidence), [confidence]);
+
+  // Open a shared analysis from the URL fragment (never sent to any server).
+  useEffect(() => {
+    if (!SHARED) return;
+    history.replaceState(null, "", location.pathname);
+    queueMicrotask(() => void analyse(SHARED_PAPERS));
+    // Runs once, on load.
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(""), 3500);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const setConfidence = (label: string, c: Confidence | null) =>
+    setConfidenceMap((m) => {
+      const n = { ...m };
+      if (c) n[label] = c;
+      else delete n[label];
+      return n;
+    });
+
+  async function copyShareLink() {
+    const url = shareUrl({ course, syllabus, papers: papers.map(({ name, year, text }) => ({ name, year, text })) });
+    try {
+      await navigator.clipboard.writeText(url);
+      setToast(`Link copied (${Math.round(url.length / 1024)} KB). The papers travel inside the link, not through a server.`);
+    } catch {
+      window.prompt("Copy this link:", url);
+    }
+  }
 
   async function analyse(list = papers, strict = strictness) {
     if (!list.length) return;
@@ -79,6 +127,7 @@ export default function App() {
         return;
       }
       setAnalysis(result.analysis);
+      setAccuracy(result.backtest);
       setMs(result.ms);
       setTab("overview");
       setDone(new Set());
@@ -114,8 +163,11 @@ export default function App() {
   );
 
   const plan = useMemo(
-    () => (analysis && days > 0 ? buildPlan(analysis.topics, { days: Math.min(days, 60), hoursPerDay, start: today }) : []),
-    [analysis, days, hoursPerDay, today],
+    () =>
+      analysis && days > 0
+        ? buildPlan(analysis.topics, { days: Math.min(days, 60), hoursPerDay, start: today, confidence })
+        : [],
+    [analysis, days, hoursPerDay, today, confidence],
   );
 
   const openInTopics = (id: string) => {
@@ -202,6 +254,9 @@ export default function App() {
               >
                 Export report
               </button>
+              <button className="btn" onClick={() => void copyShareLink()}>
+                Share link
+              </button>
               <button className="btn" onClick={() => setAnalysis(null)}>
                 Edit papers
               </button>
@@ -226,7 +281,20 @@ export default function App() {
           <div className="panel" role="tabpanel">
             {busy && <div className="busy">Re-analysing…</div>}
             {tab === "overview" && <Overview analysis={analysis} onOpenTopic={openInTopics} />}
-            {tab === "topics" && <TopicsView key={openTopic ?? "none"} analysis={analysis} openId={openTopic} />}
+            {tab === "topics" && (
+              <TopicsView key={openTopic ?? "none"} analysis={analysis} openId={openTopic} course={course || "Your course"} />
+            )}
+            {tab === "mock" && <MockPaperView analysis={analysis} course={course || "Your course"} />}
+            {tab === "practice" && (
+              <PracticeView
+                analysis={analysis}
+                course={course}
+                confidence={confidence}
+                setConfidence={setConfidence}
+                onPlan={() => setTab("plan")}
+              />
+            )}
+            {tab === "accuracy" && <AccuracyView result={accuracy} years={analysis.years} />}
             {tab === "repeats" && <RepeatsView analysis={analysis} />}
             {tab === "syllabus" && (
               <SyllabusView analysis={analysis} syllabus={syllabus} setSyllabus={setSyllabus} onOpenTopic={openInTopics} />
@@ -241,6 +309,8 @@ export default function App() {
                 done={done}
                 toggleDone={toggleDone}
                 onExport={() => download("examlens-plan.md", toMarkdown(analysis, plan, course || "Your course"))}
+                onCalendar={() => download("examlens-plan.ics", toIcs(plan, course || "Exam"), "text/calendar")}
+                weakCount={Object.values(confidence).filter((c) => c !== "know").length}
               />
             )}
           </div>
@@ -249,6 +319,11 @@ export default function App() {
             priorities, not a promise, and still cover the whole syllabus.
           </p>
         </main>
+      )}
+      {toast && (
+        <div className="toast" role="status">
+          {toast}
+        </div>
       )}
       <footer className="footer muted small">
         Built by Himanshu for Arbiter Hacks V1 · open source ·{" "}

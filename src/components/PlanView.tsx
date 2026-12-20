@@ -9,11 +9,24 @@ interface Props {
   done: Set<string>;
   toggleDone: (key: string) => void;
   onExport: () => void;
+  onCalendar: () => void;
+  weakCount: number;
 }
 
 const fmt = (d: Date) => new Date(d).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 
-export function PlanView({ plan, examDate, setExamDate, hoursPerDay, setHoursPerDay, done, toggleDone, onExport }: Props) {
+export function PlanView({
+  plan,
+  examDate,
+  setExamDate,
+  hoursPerDay,
+  setHoursPerDay,
+  done,
+  toggleDone,
+  onExport,
+  onCalendar,
+  weakCount,
+}: Props) {
   const totalItems = plan.reduce((s, d) => s + d.items.length, 0);
   const doneCount = plan.reduce((s, d) => s + d.items.filter((_, i) => done.has(`${d.index}:${i}`)).length, 0);
 
@@ -37,8 +50,11 @@ export function PlanView({ plan, examDate, setExamDate, hoursPerDay, setHoursPer
           <strong>{hoursPerDay} h</strong>
         </label>
         <div className="spacer" />
+        <button className="btn" onClick={onCalendar}>
+          Add to calendar (.ics)
+        </button>
         <button className="btn" onClick={onExport}>
-          Download plan (.md)
+          Download (.md)
         </button>
         <button className="btn" onClick={() => window.print()}>
           Print
@@ -51,6 +67,7 @@ export function PlanView({ plan, examDate, setExamDate, hoursPerDay, setHoursPer
           <p className="muted small">
             {plan.length} days · {doneCount}/{totalItems} sessions done. Time is split by expected marks; the top third of
             topics get a second, spaced revision pass, and the last day is a timed mock.
+            {weakCount > 0 ? ` Your ${weakCount} weak topics from Practice get extra time.` : " Rate topics in Practice to put your weak ones first."}
           </p>
           <div className="plan-grid">
             {plan.map((day) => (

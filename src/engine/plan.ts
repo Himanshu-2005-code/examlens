@@ -16,11 +16,18 @@ export interface PlanDay {
   hours: number;
 }
 
+export type Confidence = "know" | "shaky" | "dont";
+
 export interface PlanOptions {
   days: number;
   hoursPerDay: number;
   start?: Date;
+  /** Self-rated confidence per topic label, from practice mode. */
+  confidence?: Record<string, Confidence>;
 }
+
+/** How much more (or less) time a topic gets for each confidence rating. */
+export const CONFIDENCE_WEIGHT: Record<Confidence, number> = { know: 0.4, shaky: 1.3, dont: 1.7 };
 
 const round = (h: number) => Math.round(h * 4) / 4;
 
@@ -33,11 +40,17 @@ const round = (h: number) => Math.round(h * 4) / 4;
  *   most-repeated questions.
  * - Topics in the top third get a short second revision pass near the end,
  *   because spaced repetition beats one long session.
+ * - Practice-mode ratings scale each topic's time: weak topics get more.
  */
-export function buildPlan(topics: Topic[], { days, hoursPerDay, start = new Date() }: PlanOptions): PlanDay[] {
+export function buildPlan(topics: Topic[], { days, hoursPerDay, start = new Date(), confidence = {} }: PlanOptions): PlanDay[] {
   const d = Math.max(1, Math.floor(days));
   const h = Math.max(0.5, hoursPerDay);
-  const ranked = topics.filter((t) => t.expectedMarks > 0).slice(0, 40);
+  const weightOf = (t: Topic) => t.expectedMarks * (confidence[t.label] ? CONFIDENCE_WEIGHT[confidence[t.label]] : 1);
+  // Topics you rated "don't know" move up; ones you know move down.
+  const ranked = topics
+    .filter((t) => t.expectedMarks > 0)
+    .slice(0, 40)
+    .sort((a, b) => weightOf(b) - weightOf(a));
   const plan: PlanDay[] = Array.from({ length: d }, (_, i) => {
     const date = new Date(start);
     date.setHours(0, 0, 0, 0);
@@ -53,7 +66,7 @@ export function buildPlan(topics: Topic[], { days, hoursPerDay, start = new Date
   const reviseBudget = reviseTopics.length ? studyHours * 0.2 : 0;
   const learnBudget = studyHours - reviseBudget;
 
-  const weights = ranked.map((t) => Math.sqrt(t.expectedMarks));
+  const weights = ranked.map((t) => Math.sqrt(weightOf(t)));
   const total = weights.reduce((a, b) => a + b, 0);
   const learnHours = weights.map((w) => Math.max(0.25, round((w / total) * learnBudget)));
 

@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { Analysis } from "../engine/analyze";
 import { TrendBadge } from "./Overview";
+import { learnLinks } from "./learnLinks";
+import { bloomLevel, questionType } from "../engine/classify";
 
 type SortKey = "priority" | "frequency" | "recent" | "marks";
 
-export function TopicsView({ analysis, openId }: { analysis: Analysis; openId: string | null }) {
+export function TopicsView({ analysis, openId, course }: { analysis: Analysis; openId: string | null; course: string }) {
   const [sort, setSort] = useState<SortKey>("priority");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Set<string>>(new Set(openId ? [openId] : []));
@@ -74,7 +76,7 @@ export function TopicsView({ analysis, openId }: { analysis: Analysis; openId: s
                   ))}
                 </span>
                 <span className="muted small">{Math.round(t.probability * 100)}% next</span>
-                <TrendBadge trend={t.trend} />
+                <TrendBadge topic={t} />
                 <span className="chev" aria-hidden>
                   {isOpen ? "−" : "+"}
                 </span>
@@ -83,6 +85,15 @@ export function TopicsView({ analysis, openId }: { analysis: Analysis; openId: s
                 <div className="topic-body">
                   <p className="muted small">
                     Key terms: {t.keywords.join(", ")} · {t.totalMarks.toFixed(0)} marks across {t.years.length} papers
+                    {t.cycle ? ` · asked every ${t.cycle} papers` : ""}
+                  </p>
+                  <p className="learn-links small">
+                    Learn it:{" "}
+                    {learnLinks(t.label, course).map((l) => (
+                      <a key={l.name} href={l.url} target="_blank" rel="noreferrer">
+                        {l.name}
+                      </a>
+                    ))}
                   </p>
                   <ul className="q-list">
                     {t.questions.map((x) => (
@@ -91,7 +102,11 @@ export function TopicsView({ analysis, openId }: { analysis: Analysis; openId: s
                           {x.year} · {x.label}
                           {x.marks !== null ? ` · ${x.marks}m` : ""}
                         </span>
-                        <span>{x.text}</span>
+                        <span>
+                          {x.text}{" "}
+                          <span className="tag">{questionType(x.text)}</span>
+                          <span className="tag">{bloomLevel(x.text)}</span>
+                        </span>
                       </li>
                     ))}
                   </ul>

@@ -1,8 +1,15 @@
 import { analyze, type Analysis, type AnalyzeOptions } from "../engine/analyze";
+import { backtest, type BacktestResult } from "../engine/backtest";
 import type { Paper } from "../engine/split";
 
 let worker: Worker | null = null;
 let nextId = 1;
+
+export interface RunResult {
+  analysis: Analysis;
+  ms: number;
+  backtest: BacktestResult | null;
+}
 
 function getWorker(): Worker | null {
   if (worker) return worker;
@@ -14,12 +21,13 @@ function getWorker(): Worker | null {
   return worker;
 }
 
-/** Run the analysis in a Web Worker, falling back to the main thread. */
-export function runAnalysis(papers: Paper[], options: AnalyzeOptions): Promise<{ analysis: Analysis; ms: number }> {
+/** Run the analysis and accuracy check in a Web Worker, falling back to the main thread. */
+export function runAnalysis(papers: Paper[], options: AnalyzeOptions): Promise<RunResult> {
   const w = getWorker();
   if (!w) {
     const t = performance.now();
-    return Promise.resolve({ analysis: analyze(papers, options), ms: performance.now() - t });
+    const analysis = analyze(papers, options);
+    return Promise.resolve({ analysis, ms: performance.now() - t, backtest: backtest(papers, options) });
   }
   const id = nextId++;
   return new Promise((resolve, reject) => {
@@ -27,7 +35,7 @@ export function runAnalysis(papers: Paper[], options: AnalyzeOptions): Promise<{
       if (event.data?.id !== id) return;
       w.removeEventListener("message", onMessage);
       if (event.data.error) reject(new Error(event.data.error));
-      else resolve({ analysis: event.data.analysis, ms: event.data.ms });
+      else resolve({ analysis: event.data.analysis, ms: event.data.ms, backtest: event.data.backtest ?? null });
     };
     w.addEventListener("message", onMessage);
     w.postMessage({ id, papers, options });

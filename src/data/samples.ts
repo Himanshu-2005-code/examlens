@@ -41,7 +41,8 @@ Q5. Write SQL queries using GROUP BY, HAVING and nested subqueries on Student(ro
 Q6. Explain hashing based indexing: static hashing versus extendible hashing. [6]
 Q7. (a) Describe the two-phase locking protocol. Show that strict 2PL avoids cascading rollbacks. [6]
 (b) What is a deadlock? Explain wait-die and wound-wait deadlock prevention schemes. [4]
-Q8. Explain log-based recovery with deferred and immediate database modification. [6]`,
+Q8. Explain log-based recovery with deferred and immediate database modification. [6]
+Q9. Explain database triggers with an example. How are triggers different from stored procedures? [4]`,
   },
   {
     name: "DBMS End-Sem 2023.txt",
@@ -77,7 +78,8 @@ Q5. Write SQL queries for Orders(oid, cid, amount, odate) and Customer(cid, name
 Q6. Explain the B+ tree index. Insert 8, 3, 12, 20, 25, 1, 9 into a B+ tree of order 3. [6]
 Q7. (a) Explain the two phase locking protocol and its variants: strict 2PL and rigorous 2PL. [5]
 (b) Explain deadlock detection using a wait-for graph. [3]
-Q8. Explain query optimization: heuristic optimization and cost based optimization using relational algebra trees. [5]`,
+Q8. Explain query optimization: heuristic optimization and cost based optimization using relational algebra trees. [5]
+Q9. What is a trigger? Write a trigger that logs every update to an Employee table and compare triggers with stored procedures. [4]`,
   },
   {
     name: "DBMS End-Sem 2025.txt",

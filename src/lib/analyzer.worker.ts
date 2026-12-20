@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 import { analyze, type AnalyzeOptions } from "../engine/analyze";
+import { backtest } from "../engine/backtest";
 import type { Paper } from "../engine/split";
 
 export interface AnalyzeRequest {
@@ -15,7 +16,9 @@ self.onmessage = (event: MessageEvent<AnalyzeRequest>) => {
   try {
     const started = performance.now();
     const analysis = analyze(papers, options);
-    self.postMessage({ id, analysis, ms: performance.now() - started });
+    const ms = performance.now() - started;
+    // The accuracy check re-runs the pipeline on earlier years only.
+    self.postMessage({ id, analysis, ms, backtest: backtest(papers, options) });
   } catch (error) {
     self.postMessage({ id, error: error instanceof Error ? error.message : String(error) });
   }

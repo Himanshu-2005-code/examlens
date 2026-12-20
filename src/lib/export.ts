@@ -39,3 +39,36 @@ export function download(filename: string, content: string, type = "text/markdow
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+const icsEscape = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+const icsDate = (d: Date) =>
+  `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+
+/**
+ * The revision plan as an iCalendar file: one all-day event per study day,
+ * listing that day's sessions. Opens in Google Calendar, Outlook and Apple Calendar.
+ */
+export function toIcs(plan: PlanDay[], course: string, stamp = new Date()): string {
+  const now = `${icsDate(stamp)}T000000Z`;
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//ExamLens//Revision plan//EN", "CALSCALE:GREGORIAN"];
+  for (const day of plan) {
+    if (!day.items.length) continue;
+    const start = new Date(day.date);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 1);
+    const summary = `${course}: ${day.items.map((i) => (i.kind === "mock" ? "Mock paper" : i.label)).join(", ")}`;
+    const description = day.items.map((i) => `${i.kind === "revise" ? "Revise " : ""}${i.label} (${i.hours} h)`).join("\n");
+    lines.push(
+      "BEGIN:VEVENT",
+      `UID:examlens-${icsDate(start)}-${day.index}@examlens`,
+      `DTSTAMP:${now}`,
+      `DTSTART;VALUE=DATE:${icsDate(start)}`,
+      `DTEND;VALUE=DATE:${icsDate(end)}`,
+      `SUMMARY:${icsEscape(summary.length > 120 ? summary.slice(0, 117) + "..." : summary)}`,
+      `DESCRIPTION:${icsEscape(description)}`,
+      "END:VEVENT",
+    );
+  }
+  lines.push("END:VCALENDAR");
+  return lines.join("\r\n");
+}
