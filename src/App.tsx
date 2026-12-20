@@ -18,6 +18,7 @@ import { TopicsPage } from "./pages/TopicsPage";
 import { WelcomePage } from "./pages/WelcomePage";
 import { FocusTicker } from "./components/FocusTicker";
 import { Shell } from "./components/Shell";
+import { UpdateBanner } from "./components/UpdateBanner";
 import { blankCourse, StoreProvider, useStore, type Course } from "./state/store";
 import { navigate, useRoute } from "./state/router";
 import { useAnalysis, type AnalysisState } from "./state/useAnalysis";
@@ -36,6 +37,7 @@ export default function App() {
   return (
     <StoreProvider>
       <FocusTicker />
+      <UpdateBanner />
       <Routes />
     </StoreProvider>
   );
